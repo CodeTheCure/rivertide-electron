@@ -6,11 +6,10 @@
     "dictionary": "Dictionary",
     "chat": "AI Chat",
     "knowledgeGraph": "Knowledge",
-    "analytics": "Analytics",
     "settings": "Settings",
     "lightMode": "Light mode",
     "darkMode": "Dark mode"
-  },
+},
   "dashboard": {
     "timeSaved": "Time saved",
     "wordsUnit": "words",
@@ -44,11 +43,11 @@
     "permMicAction": "Grant",
     "permAccessibilityNeeded": "Accessibility permission needed for reading selected text",
     "permAccessibilityAction": "Grant"
-  },
+},
   "dictation": {
     "title": "Voice Dictation",
     "clickOrPress": "Click to start or press"
-  },
+},
   "history": {
     "title": "History",
     "clearAll": "Clear all",
@@ -90,7 +89,7 @@
     "chars": "chars",
     "selectedRange": "Selection",
     "ocrDuration": "OCR Duration"
-  },
+},
   "dictionary": {
     "title": "Personal Dictionary",
     "addPlaceholder": "Add terms (comma-separated, e.g. Kubernetes, gRPC, Rivertide)",
@@ -103,7 +102,7 @@
     "filterManual": "Manual",
     "filterAuto": "Auto-learned",
     "remove": "Remove"
-  },
+},
   "recording": {
     "copy": "Copy",
     "copied": "Copied",
@@ -128,12 +127,12 @@
     "errorRateLimitDetail": "Too many requests. Please wait a moment and try again.",
     "errorServer": "Service Unavailable",
     "errorServerDetail": "The API service is temporarily down. Please try again later."
-  },
+},
   "overlay": {
     "processing": "Processing...",
     "copiedToClipboard": "Copied to clipboard",
     "tapToCopy": "Tap text to copy"
-  },
+},
   "settings": {
     "title": "Settings",
     "tabs": {
@@ -144,7 +143,7 @@
       "privacy": "Privacy",
       "context": "Context",
       "advanced": "Advanced"
-    },
+  },
     "providers": {
       "description": "Download the Whisper speech recognition model (Whisper Small, provided by OpenAI, ~465 MB) for offline transcription.",
       "provider": "Provider",
@@ -172,8 +171,12 @@
       "modelDownloaded": "Downloaded",
       "download": "Download",
       "ready": "Ready",
-      "groqGuideLink": "Need a key? See how to get a free Groq API key"
-    },
+      "groqGuideLink": "Need a key? See how to get a free Groq API key",
+      "getApiKey": "Get an API key",
+      "modelDesc": "Pick a suggestion or type any model id your provider supports.",
+      "model": "Model",
+      "llmDesc": "Bring your own AI provider. Rivertide sends your requests straight from this device to the provider you pick — keys are stored locally and never leave your machine."
+  },
     "general": {
       "description": "Appearance, startup behavior, and input/output preferences.",
       "appearance": "Appearance",
@@ -191,7 +194,7 @@
       "soundEnabledDesc": "Play a beep when recording starts and stops.",
       "alsoWriteClipboard": "Also copy to clipboard",
       "alsoWriteClipboardDesc": "After typing at cursor, also copy the result to clipboard."
-    },
+  },
     "hotkey": {
       "description": "Click on a field and press your desired key combination to set a shortcut.",
       "toggleRecording": "Toggle Recording",
@@ -200,12 +203,12 @@
       "pushToTalkHint": "Hold this key to record (only in push-to-talk mode)",
       "pasteLastKey": "Paste Last Transcription",
       "pasteLastHint": "Quickly paste the most recent transcription result"
-    },
+  },
     "audio": {
       "microphone": "Microphone",
       "micHint": "Select your preferred microphone. Leave empty to use the system default.",
       "autoDetect": "Auto-detect (system default)"
-    },
+  },
     "tones": {
       "description": "Control the writing style of your dictation output. Set a default tone for all apps, or add rules so specific apps get a different style automatically.",
       "defaultTone": "Default Tone",
@@ -222,12 +225,12 @@
       "friendly": "Friendly",
       "custom": "Custom",
       "customPlaceholder": "Custom tone instruction..."
-    },
+  },
     "language": {
       "uiLanguage": "Interface Language",
       "uiLanguageHint": "Choose the language for the application interface",
       "auto": "Auto (System)"
-    },
+  },
     "privacy": {
       "privacyDesc": "Rivertide stores all dictation history locally on your device. Audio is processed via API calls but is never stored by the service providers. We do not use your data to train any models.",
       "saveHistory": "Save dictation history",
@@ -245,7 +248,7 @@
       "contact": "Contact & Support",
       "contactDesc": "Have questions or feedback? We'd love to hear from you.",
       "contactLink": "Contact us at codethecure.app/contact"
-    },
+  },
     "advanced": {
       "description": "Fine-tune the AI post-processing pipeline. Each feature can be individually enabled or disabled.",
       "llmPostProcessing": "LLM Post-Processing",
@@ -263,8 +266,8 @@
       "knowledgeGraphPrivacy": "Fully private. All data is saved locally on your machine.",
       "voiceAnalytics": "Voice Analytics",
       "voiceAnalyticsDesc": "Analyze speech patterns, fluency, and cognitive wellness metrics from your dictations"
-    }
-  },
+  }
+},
   "context": {
     "description": "Context awareness helps Rivertide understand what you're working on for better transcription results.",
     "activeWindowToggle": "Detect active application",
@@ -275,45 +278,7 @@
     "accessibilityNeeded": "Accessibility permission required - click to grant",
     "autoLearnToggle": "Auto-learn terms from transcriptions",
     "autoLearnDesc": "Detect proper nouns, brand names, and technical terms from transcriptions and add them to your dictionary automatically"
-  },
-  "analytics": {
-    "pageTitle": "Speech Analysis",
-    "pageSubtitle": "Cognitive wellness tracking - not a medical diagnosis",
-    "disclaimer": "⚠ This is not a medical diagnosis. These analytics are for personal tracking only and should not be used as a substitute for professional medical advice.",
-    "overallScore": "Wellness Score",
-    "noData": "Start dictating to unlock your speech analytics",
-    "goToDictation": "We need at least 5 dictations to generate reliable insights.",
-    "metrics": {
-      "fluency": "Fluency",
-      "lexicalDiversity": "Lexical Diversity",
-      "syntacticComplexity": "Complexity",
-      "coherence": "Coherence",
-      "clarity": "Clarity"
-    },
-    "details": {
-      "fillerWords": "Filler Words",
-      "repetitions": "Repetitions",
-      "selfCorrections": "Self-Corrections",
-      "avgSentenceLength": "Avg Sentence Length",
-      "vocabularyLevel": "Vocabulary Level",
-      "wpm": "Words/min",
-      "uniqueWordRatio": "Unique Word Ratio"
-    },
-    "perApp": "Per-App Breakdown",
-    "recentAnalyses": "Recent Analyses",
-    "trend": "Trend",
-    "improving": "Improving",
-    "stable": "Stable",
-    "declining": "Declining",
-    "unknown": "Insufficient Data",
-    "score": "Score",
-    "date": "Date",
-    "noAnalysesYet": "No analyses yet. Record some dictations first.",
-    "appName": "App",
-    "disabled": "Voice Analytics Disabled",
-    "disabledDesc": "Enable Voice Analytics in Settings to track your speech patterns and cognitive wellness.",
-    "goToSettings": "Go to Settings"
-  },
+},
   "chat": {
     "title": "AI Chat",
     "ctaTitle": "CodeTheCure AI Agents",
@@ -321,8 +286,22 @@
     "ctaSignIn": "Sign In",
     "ctaSignUp": "Create Account",
     "ctaComingSoon": "Connection between your data analytics, RiverTide, and your CodeTheCure AI chats is coming soon.",
-    "ctaPrivacy": "Dictation history and recordings are not transferred to CodeTheCure and remain fully private and local on your computer, shared with no one. The only data shared (if you opt in in the future) is voice analytics, which can be turned off in settings."
-  },
+    "ctaPrivacy": "Dictation history and recordings are not transferred to CodeTheCure and remain fully private and local on your computer, shared with no one. The only data shared (if you opt in in the future) is voice analytics, which can be turned off in settings.",
+    "orb": {
+      "placeholder": "Ask anything…",
+      "label1": "Thinking",
+      "label2": "Searching",
+      "label3": "Analyzing",
+      "label4": "Composing",
+      "done": "Done",
+      "answerTitle": "Answer",
+      "reset": "New question",
+      "send": "Send",
+      "fallback": "No response from the model.",
+      "noKey": "Add an LLM API key in Settings to chat.",
+      "offline": "Chat needs the Electron runtime."
+  }
+},
   "knowledgeGraph": {
     "title": "Knowledge",
     "add": "Add Info",
@@ -349,7 +328,7 @@
     "cat_other": "Other",
     "autoExtracted": "Auto",
     "manualAdded": "Manual"
-  },
+},
   "update": {
     "checkNow": "Check for Updates",
     "checking": "Checking...",
@@ -364,7 +343,7 @@
     "ready": "Update ready to install",
     "readyDesc": "Restart to complete the update.",
     "restart": "Restart Now"
-  },
+},
   "onboarding": {
     "title": "Welcome to Rivertide",
     "subtitle": "Tell me a bit about yourself so I can give you better answers.",
@@ -378,12 +357,14 @@
     "q3": "What do you do for work or study?",
     "q3Placeholder": "e.g. Software engineer, student, designer...",
     "q4": "Anything else you'd like me to know about you?",
-    "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)"
-  },
+    "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)",
+    "musicPause": "Pause music",
+    "musicPlay": "Play music"
+},
   "hotkey": {
     "pressNow": "Press your shortcut now...",
     "blocked": "This combination is reserved"
-  },
+},
   "guide": {
     "title": "Groq API Key Guide",
     "subtitle": "Set up a free Groq API key to power AI text polishing in Rivertide.",
@@ -398,33 +379,33 @@
       "1": {
         "title": "Open the Groq Console",
         "body": "In your browser, go to console.groq.com. This is where you'll create your account and manage API keys."
-      },
+    },
       "2": {
         "title": "Sign up or log in",
         "body": "Create a free account with Google, GitHub, SSO, or email. No credit card is required."
-      },
+    },
       "3": {
         "title": "Go to API Keys",
         "body": "Click \"API Keys\" in the left sidebar. You can also jump straight to console.groq.com/keys."
-      },
+    },
       "4": {
         "title": "Create an API key",
         "body": "Click \"Create API key\", give it a recognizable name (e.g. \"Rivertide\"), then click Create."
-      },
+    },
       "5": {
         "title": "Copy the key",
         "body": "Your key appears once and starts with gsk_. Copy it right away - for security, Groq won't show it again."
-      },
+    },
       "6": {
         "title": "Paste it into Rivertide",
         "body": "Open Settings → Transcription → Groq, paste the key into the API Key field, then click \"Test Connection\" to verify."
-      }
-    },
+    }
+  },
     "securityTitle": "Good to know",
     "securityLocal": "Your key is stored locally on this device and is only sent to api.groq.com when Rivertide makes a request.",
     "securityLost": "If you lose a key, delete it in the console and create a new one - you don't need to wait for anything.",
     "securityShare": "Never share your key or commit it to source control. Anyone with it can spend your Groq quota."
-  },
+},
   "common": {
     "close": "Close",
     "cancel": "Cancel",
@@ -434,5 +415,5 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "clear": "Clear"
-  }
+}
 }

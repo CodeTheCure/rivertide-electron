@@ -9,7 +9,6 @@ import { HistoryPage } from './pages/HistoryPage';
 import { DictionaryPage } from './pages/DictionaryPage';
 import { ChatPage } from './pages/ChatPage';
 import { KnowledgeGraphPage } from './pages/KnowledgeGraphPage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { GroqGuidePage } from './pages/GroqGuidePage';
 import { SettingsModal } from './pages/settings/SettingsLayout';
@@ -102,7 +101,6 @@ export default function App() {
       case 'dictionary': return <DictionaryPage />;
       case 'chat': return <ChatPage />;
       case 'knowledgeGraph': return <KnowledgeGraphPage />;
-      case 'analytics': return <AnalyticsPage onNavigate={(p) => { if (p === 'settings') setSettingsOpen(true); else setPage(p as PageID); }} />;
       case 'guide': return <GroqGuidePage onOpenSettings={() => setSettingsOpen(true)} />;
     }
   };

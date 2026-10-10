@@ -6,11 +6,10 @@
     "dictionary": "词典",
     "chat": "AI 助手",
     "knowledgeGraph": "知识",
-    "analytics": "分析",
     "settings": "设置",
     "lightMode": "浅色模式",
     "darkMode": "深色模式"
-  },
+},
   "dashboard": {
     "timeSaved": "节省时间",
     "wordsUnit": "词",
@@ -44,11 +43,11 @@
     "permMicAction": "授权",
     "permAccessibilityNeeded": "读取选中文本需要辅助功能权限",
     "permAccessibilityAction": "授权"
-  },
+},
   "dictation": {
     "title": "语音听写",
     "clickOrPress": "点击开始或按下"
-  },
+},
   "history": {
     "title": "历史记录",
     "clearAll": "清空全部",
@@ -90,7 +89,7 @@
     "chars": "字符",
     "selectedRange": "选区",
     "ocrDuration": "OCR 耗时"
-  },
+},
   "dictionary": {
     "title": "个人词典",
     "addPlaceholder": "添加词条（逗号分隔，例如 Kubernetes, gRPC, Rivertide）",
@@ -103,7 +102,7 @@
     "filterManual": "手动添加",
     "filterAuto": "自动学习",
     "remove": "删除"
-  },
+},
   "recording": {
     "copy": "复制",
     "copied": "已复制",
@@ -128,12 +127,12 @@
     "errorRateLimitDetail": "请求太频繁，请稍等片刻再试。",
     "errorServer": "服务暂不可用",
     "errorServerDetail": "API 服务暂时故障，请稍后再试。"
-  },
+},
   "overlay": {
     "processing": "处理中...",
     "copiedToClipboard": "已复制到剪贴板",
     "tapToCopy": "点击文字复制"
-  },
+},
   "settings": {
     "title": "设置",
     "tabs": {
@@ -144,7 +143,7 @@
       "privacy": "隐私",
       "context": "上下文",
       "advanced": "高级"
-    },
+  },
     "providers": {
       "description": "下载 Whisper 语音识别模型（Whisper Small，由 OpenAI 提供，约 465 MB）用于离线转写。",
       "provider": "提供商",
@@ -172,8 +171,12 @@
       "modelDownloaded": "已下载",
       "download": "下载",
       "ready": "就绪",
-      "groqGuideLink": "没有密钥？查看如何免费获取 Groq API 密钥"
-    },
+      "groqGuideLink": "没有密钥？查看如何免费获取 Groq API 密钥",
+      "getApiKey": "获取 API Key",
+      "modelDesc": "选择推荐模型，或手动输入供应商支持的任意模型 id。",
+      "model": "模型",
+      "llmDesc": "使用你自己的 AI 提供商。Rivertide 会将请求直接从本机发送给你所选提供商——密钥仅存储在本地，不会上传。"
+  },
     "general": {
       "description": "外观、启动行为和输入输出偏好设置。",
       "appearance": "外观",
@@ -191,7 +194,7 @@
       "soundEnabledDesc": "录音开始和停止时播放提示音。",
       "alsoWriteClipboard": "同时复制到剪贴板",
       "alsoWriteClipboardDesc": "识别完成后，在光标处输入的同时也将结果复制到剪贴板。"
-    },
+  },
     "hotkey": {
       "description": "点击字段并按下想要的组合键来设置快捷键。",
       "toggleRecording": "切换录音",
@@ -200,12 +203,12 @@
       "pushToTalkHint": "按住此键录音（仅在按住说话模式下有效）",
       "pasteLastKey": "粘贴上次转录",
       "pasteLastHint": "快速粘贴最近一次转录结果"
-    },
+  },
     "audio": {
       "microphone": "麦克风",
       "micHint": "选择您偏好的麦克风。留空则使用系统默认。",
       "autoDetect": "自动检测（系统默认）"
-    },
+  },
     "tones": {
       "description": "控制听写输出的写作风格。设置一个默认语气，或为特定应用添加规则以自动切换风格。",
       "defaultTone": "默认语气",
@@ -222,12 +225,12 @@
       "friendly": "友好",
       "custom": "自定义",
       "customPlaceholder": "自定义语气指令..."
-    },
+  },
     "language": {
       "uiLanguage": "界面语言",
       "uiLanguageHint": "选择应用界面的显示语言",
       "auto": "自动（跟随系统）"
-    },
+  },
     "privacy": {
       "privacyDesc": "Rivertide 将所有听写历史存储在本地设备上。音频通过 API 调用处理，但不会被服务提供商存储。我们不使用您的数据来训练任何模型。",
       "saveHistory": "保存听写历史",
@@ -245,7 +248,7 @@
       "contact": "联系与支持",
       "contactDesc": "有问题或反馈？我们很乐意听取您的意见。",
       "contactLink": "访问 codethecure.app/contact 联系我们"
-    },
+  },
     "advanced": {
       "description": "微调 AI 后处理流水线。每个功能都可以单独启用或禁用。",
       "llmPostProcessing": "大模型后处理",
@@ -263,8 +266,8 @@
       "knowledgeGraphPrivacy": "完全私密。所有数据仅保存在您的本机上。",
       "voiceAnalytics": "语音分析",
       "voiceAnalyticsDesc": "分析语音模式、流利度和认知健康指标"
-    }
-  },
+  }
+},
   "context": {
     "description": "上下文感知帮助 Rivertide 理解您正在做什么，以获得更好的转录结果。",
     "activeWindowToggle": "检测当前应用",
@@ -275,45 +278,7 @@
     "accessibilityNeeded": "需要辅助功能权限 - 点击授权",
     "autoLearnToggle": "自动从转录中学习词条",
     "autoLearnDesc": "从转录中检测专有名词、品牌名和技术术语，自动添加到个人词典"
-  },
-  "analytics": {
-    "pageTitle": "语音分析",
-    "pageSubtitle": "认知健康跟踪 - 非医学诊断",
-    "disclaimer": "⚠ 这不是医学诊断。这些分析仅供个人参考，不能替代专业医疗建议。",
-    "overallScore": "健康评分",
-    "noData": "开始口述以解锁您的语音分析",
-    "goToDictation": "我们需要至少 5 次口述才能生成可靠的洞察。",
-    "metrics": {
-      "fluency": "流利度",
-      "lexicalDiversity": "词汇多样性",
-      "syntacticComplexity": "句子复杂度",
-      "coherence": "连贯性",
-      "clarity": "清晰度"
-    },
-    "details": {
-      "fillerWords": "填充词",
-      "repetitions": "重复次数",
-      "selfCorrections": "自我纠正",
-      "avgSentenceLength": "平均句长",
-      "vocabularyLevel": "词汇水平",
-      "wpm": "词/分钟",
-      "uniqueWordRatio": "独特词比例"
-    },
-    "perApp": "按应用分布",
-    "recentAnalyses": "最近分析",
-    "trend": "趋势",
-    "improving": "改善中",
-    "stable": "稳定",
-    "declining": "下降中",
-    "unknown": "数据不足",
-    "score": "评分",
-    "date": "日期",
-    "noAnalysesYet": "暂无分析数据。请先进行口述录音。",
-    "appName": "应用",
-    "disabled": "语音分析已禁用",
-    "disabledDesc": "请在设置中启用语音分析以跟踪您的语音模式和认知健康。",
-    "goToSettings": "前往设置"
-  },
+},
   "chat": {
     "title": "AI 助手",
     "ctaTitle": "CodeTheCure AI 智能体",
@@ -321,8 +286,22 @@
     "ctaSignIn": "登录",
     "ctaSignUp": "创建账号",
     "ctaComingSoon": "您的数据分析、RiverTide 和 CodeTheCure AI 聊天之间的连接即将推出。",
-    "ctaPrivacy": "听写历史和录音不会传输到 CodeTheCure，完全私密且保存在您的本地电脑上，不与任何人共享。唯一可能共享的数据（如果您将来选择加入）是语音分析，可在设置中关闭。"
-  },
+    "ctaPrivacy": "听写历史和录音不会传输到 CodeTheCure，完全私密且保存在您的本地电脑上，不与任何人共享。唯一可能共享的数据（如果您将来选择加入）是语音分析，可在设置中关闭。",
+    "orb": {
+      "placeholder": "想问点什么…",
+      "label1": "思考中",
+      "label2": "检索中",
+      "label3": "分析中",
+      "label4": "组织中",
+      "done": "完成",
+      "answerTitle": "回答",
+      "reset": "新的问题",
+      "send": "发送",
+      "fallback": "模型没有返回内容。",
+      "noKey": "请先在设置中填写 LLM API Key。",
+      "offline": "聊天功能需要 Electron 运行环境。"
+  }
+},
   "knowledgeGraph": {
     "title": "知识",
     "add": "添加信息",
@@ -349,7 +328,7 @@
     "cat_other": "其他",
     "autoExtracted": "自动",
     "manualAdded": "手动"
-  },
+},
   "update": {
     "checkNow": "检查更新",
     "checking": "检查中...",
@@ -364,7 +343,7 @@
     "ready": "更新已准备好安装",
     "readyDesc": "重启即可完成更新。",
     "restart": "立即重启"
-  },
+},
   "onboarding": {
     "title": "欢迎使用 Rivertide",
     "subtitle": "告诉我一些关于你的信息，让我能给你更好的回答。",
@@ -378,8 +357,10 @@
     "q3": "你是做什么工作或学习的？",
     "q3Placeholder": "例如：软件工程师、学生、设计师...",
     "q4": "还有其他想让我了解的事情吗？",
-    "q4Placeholder": "例如：你会说的语言、爱好、目标...（选填）"
-  },
+    "q4Placeholder": "例如：你会说的语言、爱好、目标...（选填）",
+    "musicPause": "暂停音乐",
+    "musicPlay": "播放音乐"
+},
   "onboarding": {
     "title": "Welcome to Rivertide",
     "subtitle": "Tell me a bit about yourself so I can give you better answers.",
@@ -393,12 +374,14 @@
     "q3": "What do you do for work or study?",
     "q3Placeholder": "e.g. Software engineer, student, designer...",
     "q4": "Anything else you'd like me to know about you?",
-    "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)"
-  },
+    "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)",
+    "musicPause": "暂停音乐",
+    "musicPlay": "播放音乐"
+},
   "hotkey": {
     "pressNow": "请按下快捷键...",
     "blocked": "该组合键已被系统占用"
-  },
+},
   "guide": {
     "title": "Groq API 密钥指南",
     "subtitle": "免费获取 Groq API 密钥，为 Rivertide 提供 AI 文本润色能力。",
@@ -413,33 +396,33 @@
       "1": {
         "title": "打开 Groq 控制台",
         "body": "在浏览器中访问 console.groq.com，在这里创建账户并管理 API 密钥。"
-      },
+    },
       "2": {
         "title": "注册或登录",
         "body": "使用 Google、GitHub、SSO 或邮箱免费创建账户，无需信用卡。"
-      },
+    },
       "3": {
         "title": "进入 API Keys",
         "body": "点击左侧边栏中的“API Keys”，也可以直接访问 console.groq.com/keys。"
-      },
+    },
       "4": {
         "title": "创建 API 密钥",
         "body": "点击“Create API key”，填写一个易识别的名称（例如“Rivertide”），然后点击创建。"
-      },
+    },
       "5": {
         "title": "复制密钥",
         "body": "密钥只会显示一次，以 gsk_ 开头。请立即复制-出于安全考虑，Groq 不会再次显示它。"
-      },
+    },
       "6": {
         "title": "粘贴到 Rivertide",
         "body": "打开 设置 → 语音转写 → Groq，将密钥粘贴到 API 密钥输入框，然后点击“测试连接”验证。"
-      }
-    },
+    }
+  },
     "securityTitle": "温馨提示",
     "securityLocal": "密钥仅保存在本机，并且只在 Rivertide 发起请求时发送到 api.groq.com。",
     "securityLost": "如果密钥丢失，在控制台删除并重新创建一个即可，无需等待。",
     "securityShare": "切勿分享密钥或将密钥提交到代码仓库。任何拿到密钥的人都可以消耗你的 Groq 配额。"
-  },
+},
   "common": {
     "close": "关闭",
     "cancel": "取消",
@@ -449,5 +432,5 @@
     "showPassword": "显示密码",
     "hidePassword": "隐藏密码",
     "clear": "清空"
-  }
+}
 }

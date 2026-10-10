@@ -2,7 +2,7 @@
  * LLM service — Groq via IPC (Electron) or direct fetch (browser dev).
  */
 
-import { AppConfig, GROQ_BASE_URL, GROQ_MODEL } from '../types/config';
+import { AppConfig, getLLMProviderOpts } from '../types/config';
 import { errMsg } from '../utils/errMsg';
 
 export interface LLMResult {
@@ -62,20 +62,21 @@ async function browserFetchLLM(
   systemPrompt: string,
   userMessage: string,
 ): Promise<LLMResult> {
-  const apiKey = config.groqApiKey;
-  if (!apiKey) return { success: false, error: 'Groq API key is required' };
+  const p = getLLMProviderOpts(config);
+  if (!p) return { success: false, error: 'No AI provider configured — add an API key in Settings' };
+  if (p.style !== 'openai') return { success: false, error: `${p.name} requires the desktop app` };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+    const res = await fetch(`${p.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${p.apiKey}`,
       },
       body: JSON.stringify({
-        model: GROQ_MODEL,
+        model: p.model,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `TRANSCRIPTION TO FORMAT:\n"""\n${userMessage}\n"""\nOutput ONLY the formatted version.` },
@@ -88,7 +89,7 @@ async function browserFetchLLM(
     });
     if (!res.ok) {
       const err = await res.text().catch(() => '');
-      return { success: false, error: `LLM ${res.status}: ${err.slice(0, 300)}` };
+      return { success: false, error: `${p.name} ${res.status}: ${err.slice(0, 300)}` };
     }
     const json = await res.json();
     const content = json.choices?.[0]?.message?.content?.trim();

@@ -38,9 +38,38 @@ export function migrateConfig(raw: any): { config: AppConfig; changed: boolean }
   }
 
   // Migration 4: rename cerebrasApiKey → groqApiKey
-  if (result.cerebrasApiKey && !result.groqApiKey) {
-    result.groqApiKey = result.cerebrasApiKey;
+  if (result.cerebrasApiKey) {
+    if (!result.groqApiKey) {
+      result.groqApiKey = result.cerebrasApiKey;
+      changed = true;
+    }
+    // Drop the legacy key either way, so a stale credential isn't left on disk.
     delete result.cerebrasApiKey;
+    changed = true;
+  }
+
+  // Migration 5: ensure llmProviders is a well-formed record
+  if (!result.llmProviders || typeof result.llmProviders !== 'object' || Array.isArray(result.llmProviders)) {
+    result.llmProviders = {};
+    changed = true;
+  } else {
+    // Shallow-spreading DEFAULT_CONFIG shares this nested object by reference.
+    // Without this copy, seeding below would mutate the module-level default and
+    // leak one user's credentials into every later load.
+    result.llmProviders = { ...result.llmProviders };
+  }
+  if (typeof result.activeLlmProvider !== 'string' || !result.activeLlmProvider) {
+    result.activeLlmProvider = 'groq';
+    changed = true;
+  }
+
+  // Migration 6: seed the Groq entry from the legacy top-level key
+  if (result.groqApiKey && !result.llmProviders.groq?.apiKey) {
+    result.llmProviders.groq = {
+      apiKey: result.groqApiKey,
+      baseUrl: '',
+      model: '',
+    };
     changed = true;
   }
 

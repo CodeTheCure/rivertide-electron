@@ -2,9 +2,18 @@ import { useState, useEffect } from 'react';
 import { useConfigStore } from '../stores/configStore';
 import { PrivacyPolicy } from '../components/PrivacyPolicy';
 import { TermsOfService } from '../components/TermsOfService';
+import { CloudShader } from '../components/ui/CloudShader';
+import { OnboardingMusic } from '../components/ui/OnboardingMusic';
+import { OnboardingHero } from '../components/ui/OnboardingHero';
 import logoSrc from '../assets/logo.png';
+import codethecureLogoSrc from '../assets/codethecure-logo.png';
 
-type Step = 'welcome' | 'name' | 'diagnosis' | 'found' | 'legal' | 'done' | 'personalizing';
+type Step = 'welcome' | 'privacy' | 'name' | 'diagnosis' | 'found' | 'legal' | 'hero' | 'done' | 'personalizing';
+
+/** Full forward-only order. `hero` is the finale and has no progress segment. */
+const STEPS: Step[] = ['welcome', 'privacy', 'name', 'diagnosis', 'found', 'legal', 'hero'];
+/** Steps that get a progress segment — the hero is a closing screen, not a step. */
+const PROGRESS_STEPS: Step[] = ['welcome', 'privacy', 'name', 'diagnosis', 'found', 'legal'];
 
 export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
   const set = useConfigStore((s) => s.set);
@@ -21,13 +30,19 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showTos, setShowTos] = useState(false);
 
+  const theme = useConfigStore((s) => s.config.theme);
+  const dark = theme === 'dark'
+    || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
   const canProceed = () => {
     switch (step) {
       case 'welcome': return true;
+      case 'privacy': return true;
       case 'name': return name.trim().length > 0;
       case 'diagnosis': return true;
       case 'found': return true;
       case 'legal': return acceptedPrivacy && acceptedTos && acknowledgedData;
+      case 'hero': return false;
       case 'done': return true;
       case 'personalizing': return false;
     }
@@ -35,11 +50,13 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
 
   const handleNext = () => {
     if (!canProceed()) return;
-    if (step === 'welcome') setStep('name');
-    else if (step === 'name') setStep('diagnosis');
-    else if (step === 'diagnosis') setStep('found');
-    else if (step === 'found') setStep('legal');
-    else if (step === 'legal') handleComplete();
+    const idx = STEPS.indexOf(step);
+    if (idx >= 0 && idx < STEPS.length - 1) setStep(STEPS[idx + 1]);
+  };
+
+  const handleBack = () => {
+    const idx = STEPS.indexOf(step);
+    if (idx > 0) setStep(STEPS[idx - 1]);
   };
 
   // When done step's "Get Started" is clicked, show personalizing delay
@@ -87,7 +104,41 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-gradient-to-b from-surface-50 to-surface-100 dark:from-surface-950 dark:to-surface-900">
+    <div className="relative h-screen flex flex-col overflow-hidden">
+      {/* Cloud background.
+          Wrapped in an absolutely-positioned layer: CloudShader's root sets
+          `position: relative` so its canvas can anchor to it, and Tailwind
+          emits `.relative` after `.absolute` — so passing `absolute inset-0`
+          straight to it would be silently overridden and drop the shader into
+          flex flow, where it gets shrunk and leaves a bare strip below. */}
+      <div
+        className="absolute inset-0"
+        // Fallback for when WebGL is unavailable — the shader returns early in
+        // that case, and this keeps the page from flashing bare white.
+        style={dark
+          ? { background: 'linear-gradient(180deg, #0d1b30 0%, #24405f 100%)' }
+          : { background: 'linear-gradient(180deg, #3876ba 0%, #8cbfe8 100%)' }}
+      >
+        <CloudShader
+          className="h-full w-full"
+          speed={0.55}
+          count={6}
+          cloudColor={dark ? '#c9d6e6' : '#fbf8f2'}
+          skyTopColor={dark ? '#0d1b30' : '#3876ba'}
+          skyBottomColor={dark ? '#24405f' : '#8cbfe8'}
+        />
+      </div>
+
+      {/* Onboarding-only background music + play/pause */}
+      <OnboardingMusic />
+
+      {/* Closing hero — full-bleed over the clouds, progress bar and footer included */}
+      {step === 'hero' && (
+        <div className="absolute inset-0 z-20">
+          <OnboardingHero onEnter={() => setStep('done')} />
+        </div>
+      )}
+
       {/* Privacy/ToS Modals */}
       {showPrivacy && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => setShowPrivacy(false)}>
@@ -107,16 +158,21 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
       )}
 
       {/* Progress bar */}
-      <div className="px-8 pt-6">
+      <div className="relative z-10 px-8 pt-6">
         <div className="flex items-center gap-2 mb-1">
           <img src={logoSrc} className="w-5 h-5 rounded" alt="" />
           <span className="text-sm font-bold text-surface-900 dark:text-surface-100 tracking-tight">Rivertide</span>
+          <span className="text-surface-400 dark:text-surface-600 mx-1" aria-hidden="true">|</span>
+          <span className="flex items-center gap-1.5">
+            <img src={codethecureLogoSrc} className="h-4 w-auto" alt="" />
+            <span className="text-xs font-semibold text-surface-700 dark:text-surface-300 tracking-tight">CodeTheCure Labs</span>
+          </span>
         </div>
         <div className="flex gap-1 mt-4">
-          {['welcome', 'name', 'diagnosis', 'found', 'legal'].map((s) => {
-            const stepIndex = ['welcome', 'name', 'diagnosis', 'found', 'legal'].indexOf(s);
-            const currentIndex = ['welcome', 'name', 'diagnosis', 'found', 'legal'].indexOf(step as string);
-            const filled = stepIndex <= currentIndex || (step === 'done');
+          {PROGRESS_STEPS.map((s) => {
+            const stepIndex = PROGRESS_STEPS.indexOf(s);
+            const currentIndex = PROGRESS_STEPS.indexOf(step as Step);
+            const filled = stepIndex <= currentIndex || (step === 'done') || (step === 'personalizing') || (step === 'hero');
             const active = stepIndex === currentIndex;
             return (
               <div
@@ -131,7 +187,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex items-center justify-center px-8">
+      <div className="relative z-10 flex-1 flex items-center justify-center px-8">
         <div className="w-full max-w-md">
           {step === 'welcome' && (
             <div className="text-center space-y-6 animate-fade-in">
@@ -142,12 +198,24 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 tracking-tight">
                   Welcome to Rivertide
                 </h1>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-3 leading-relaxed">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-3 leading-relaxed">
                   Your personal voice assistant designed to help you manage the cognitive load of treatment.
                   Let's get to know each other so I can give you better, more personalized responses.
                 </p>
               </div>
-              {/* Privacy disclaimer */}
+            </div>
+          )}
+
+          {step === 'privacy' && (
+            <div className="space-y-5 animate-fade-in">
+              <div>
+                <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
+                  Your Privacy
+                </h2>
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-1">
+                  Before we continue, here's exactly what leaves your computer.
+                </p>
+              </div>
               <div className="bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/60 dark:border-emerald-500/20 rounded-xl px-5 py-4 text-left space-y-2.5">
                 <div className="flex items-center gap-2">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -173,7 +241,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
                   What should I call you?
                 </h2>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-1">
                   Your first name, a nickname, whatever feels right.
                 </p>
               </div>
@@ -195,7 +263,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
                   Anything about your health you'd like to share?
                 </h2>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-1">
                   This helps me personalize responses and track what matters to you. <em>Optional.</em>
                 </p>
               </div>
@@ -225,7 +293,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
                   How did you hear about Rivertide?
                 </h2>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-1">
                   Helps us understand where our community finds us. <em>Optional.</em>
                 </p>
               </div>
@@ -246,7 +314,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">
                   One last thing
                 </h2>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-1">
                   Please review and accept the following before we start.
                 </p>
               </div>
@@ -325,7 +393,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 tracking-tight">
                   You're all set{name ? `, ${name.trim()}` : ''}!
                 </h1>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-3 leading-relaxed">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-3 leading-relaxed">
                   Everything you shared is saved to your personal knowledge. You can edit or delete
                   anything anytime. Press <kbd className="inline-block mx-0.5 px-1.5 py-0.5 bg-white dark:bg-surface-700 border border-surface-200 dark:border-surface-600 rounded text-[11px] font-mono shadow-sm">{window.electronAPI?.platform === 'darwin' ? 'Cmd+Shift+Space' : 'Ctrl+Shift+Space'}</kbd> to start dictating.
                 </p>
@@ -344,7 +412,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
                 <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100 tracking-tight">
                   Personalizing your experience...
                 </h1>
-                <p className="text-sm text-surface-500 dark:text-surface-400 mt-3 leading-relaxed">
+                <p className="text-sm text-surface-900 dark:text-surface-300 mt-3 leading-relaxed">
                   Setting up your knowledge graph and preferences.
                 </p>
               </div>
@@ -354,21 +422,23 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
       </div>
 
       {/* Footer with navigation */}
-      <div className="px-8 py-6 flex items-center justify-between">
-        <div className="text-xs text-surface-400">
-          {(step === 'welcome' || step === 'personalizing') ? '' : `${['welcome', 'name', 'diagnosis', 'found', 'legal'].indexOf(step as string) + 1} of 5`}
+      <div className="relative z-10 px-8 py-6 flex items-center justify-between">
+        <div className="text-xs text-surface-900 dark:text-surface-400">
+          {(() => {
+            // Only the mid-flow steps get a counter. Indexing a non-member
+            // step ('hero', 'done', 'personalizing') would render "0 of 6".
+            const i = PROGRESS_STEPS.indexOf(step as Step);
+            if (i <= 1 || i < 0) return '';
+            return `${i + 1} of ${PROGRESS_STEPS.length}`;
+          })()}
         </div>
         <div className="flex gap-3">
-          {(step !== 'done' && step !== 'personalizing') && (
+          {(step !== 'done' && step !== 'personalizing' && step !== 'hero') && (
             <>
               {step !== 'welcome' && (
                 <button
-                  onClick={() => {
-                    const steps: Step[] = ['welcome', 'name', 'diagnosis', 'found', 'legal'];
-                    const idx = steps.indexOf(step);
-                    setStep(steps[Math.max(0, idx - 1)]);
-                  }}
-                  className="px-5 py-2.5 rounded-xl text-sm font-medium text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                  onClick={handleBack}
+                  className="px-5 py-2.5 rounded-xl text-sm font-medium text-surface-900 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
                 >
                   Back
                 </button>

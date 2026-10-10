@@ -1,10 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useConfigStore } from '../../stores/configStore';
-import { PasswordInput, Button, SettingRow } from '../../components/ui';
+import { PasswordInput, Input, Button, SettingRow } from '../../components/ui';
 import { useTranslation } from '../../i18n';
-import { WHISPER_MODEL_DISPLAY, WHISPER_MODEL_SIZE_MB } from '../../types/config';
+import {
+  WHISPER_MODEL_DISPLAY, WHISPER_MODEL_SIZE_MB,
+  LLM_PROVIDERS, LLM_PROVIDER_MAP, LLMProviderConfig,
+} from '../../types/config';
 
 type DownloadStatus = 'idle' | 'downloading' | 'done' | 'error';
+
+const EMPTY_PROVIDER: LLMProviderConfig = { apiKey: '', baseUrl: '', model: '' };
 
 export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) {
   const config = useConfigStore((s) => s.config);
@@ -18,6 +23,31 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const mountedRef = useRef(true);
+
+  const activeId = config.activeLlmProvider || 'groq';
+  const def = LLM_PROVIDER_MAP[activeId];
+  const current = config.llmProviders?.[activeId] ?? EMPTY_PROVIDER;
+
+  const isConfigured = (id: string): boolean => {
+    const d = LLM_PROVIDER_MAP[id];
+    if (!d) return false;
+    const stored = config.llmProviders?.[id];
+    const key = stored?.apiKey || (id === 'groq' ? config.groqApiKey : '');
+    if (!d.requiresKey) return true;
+    return !!key;
+  };
+
+  const selectProvider = (id: string) => {
+    set('activeLlmProvider', id);
+    setTestResult(null);
+  };
+
+  const updateProvider = (patch: Partial<LLMProviderConfig>) => {
+    setTestResult(null);
+    set('llmProviders', { ...(config.llmProviders ?? {}), [activeId]: { ...current, ...patch } });
+    // Keep the legacy field in sync so older code paths and the migration agree.
+    if (activeId === 'groq') set('groqApiKey', patch.apiKey ?? current.apiKey ?? '');
+  };
 
   const checkBinary = () => {
     window.electronAPI?.whisperIsBinaryAvailable().then(setBinaryOk);
@@ -154,60 +184,149 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
         </div>
       </div>
 
-      <hr className="border-surface-200 dark:border-surface-800/40" />
+<hr className="border-surface-200 dark:border-surface-800/40" />
 
-      {/* ── Groq (LLM) ── */}
+      {/* ── LLM Provider (bring your own) ── */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-brand-500">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
-          <h3 className="text-sm font-semibold text-surface-800 dark:text-surface-200">Groq (LLM)</h3>
+          <h3 className="text-sm font-semibold text-surface-800 dark:text-surface-200">{t('settings.providers.llmTitle')}</h3>
         </div>
 
-        <SettingRow wide label={t('settings.providers.apiKey')} description={t('settings.providers.apiKeyDesc')}>
-          <PasswordInput
-            value={config.groqApiKey}
-            onChange={(e) => set('groqApiKey', e.target.value)}
-            placeholder="gsk_..."
-          />
-        </SettingRow>
+        <p className="text-xs text-surface-500 dark:text-surface-400 leading-relaxed">
+          {t('settings.providers.llmDesc')}
+        </p>
 
-        {onOpenGuide && (
-          <button
-            onClick={onOpenGuide}
-            className="inline-flex items-center gap-1 text-xs text-brand-500 hover:text-brand-400 transition-colors"
-          >
-            {t('settings.providers.groqGuideLink')}
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 12h14"/><polyline points="12 5 19 12 12 19"/>
-            </svg>
-          </button>
+        {/* Provider picker */}
+        <div className="flex flex-wrap gap-1.5">
+          {LLM_PROVIDERS.map((p) => {
+            const active = activeId === p.id;
+            const configured = isConfigured(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectProvider(p.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  active
+                    ? 'bg-brand-500 text-white border-brand-500'
+                    : 'bg-surface-50 dark:bg-surface-850 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-800 hover:border-brand-500/50'
+                }`}
+              >
+                {p.name}
+                {configured && <span className="ml-1.5 opacity-60" aria-hidden="true">•</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {def && (
+          <div className="space-y-3 pt-1">
+            {def.requiresKey && (
+              <SettingRow wide label={t('settings.providers.apiKey')} description={t('settings.providers.apiKeyDesc')}>
+                <PasswordInput
+                  value={current.apiKey}
+                  onChange={(e) => updateProvider({ apiKey: e.target.value })}
+                  placeholder={def.apiKeyPlaceholder}
+                />
+              </SettingRow>
+            )}
+
+            {/* Custom endpoints only — presets hide this to reduce noise */}
+            {(def.id === 'custom' || def.id === 'ollama') && (
+              <SettingRow wide label={t('settings.providers.baseUrl')} description={t('settings.providers.baseUrlDesc')}>
+                <Input
+                  value={current.baseUrl}
+                  onChange={(e) => updateProvider({ baseUrl: e.target.value })}
+                  placeholder={def.defaultBaseUrl || 'https://api.example.com/v1'}
+                />
+              </SettingRow>
+            )}
+
+            <SettingRow wide label={t('settings.providers.model')} description={t('settings.providers.modelDesc')}>
+              <div className="flex flex-col gap-2 w-full">
+                {def.models.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {def.models.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => updateProvider({ model: m })}
+                        className={`px-2 py-1 rounded-md text-[11px] font-mono border transition-colors ${
+                          current.model === m
+                            ? 'bg-brand-500/10 border-brand-500/50 text-brand-600 dark:text-brand-400'
+                            : 'border-surface-200 dark:border-surface-700 text-surface-500 dark:text-surface-400 hover:border-brand-500/40'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <Input
+                  value={current.model}
+                  onChange={(e) => updateProvider({ model: e.target.value })}
+                  placeholder={def.defaultModel || 'model-id'}
+                  className="font-mono text-xs"
+                />
+              </div>
+            </SettingRow>
+
+            {def.docsUrl && (
+              <a
+                href={def.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-brand-500 hover:text-brand-400 transition-colors"
+              >
+                {t('settings.providers.getApiKey')}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14"/><polyline points="12 5 19 12 12 19"/>
+                </svg>
+              </a>
+            )}
+
+            {/* Groq has an in-app setup walkthrough; keep it reachable */}
+            {activeId === 'groq' && onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="inline-flex items-center gap-1 text-xs text-brand-500 hover:text-brand-400 transition-colors"
+              >
+                {t('settings.providers.groqGuideLink')}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14"/><polyline points="12 5 19 12 12 19"/>
+                </svg>
+              </button>
+            )}
+
+            <div className="flex items-center gap-3 pt-1 flex-wrap">
+              <Button variant="secondary" size="sm" onClick={handleTest} loading={testing} disabled={testing}>
+                {!testing && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>}
+                {t('settings.providers.testConnection')}
+              </Button>
+              {testResult && (
+                testResult.ok ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-emerald-500/10 border border-emerald-500/20">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">OK</span>
+                    <span className="text-surface-400">·</span>
+                    <span className="text-surface-500 tabular-nums">{testResult.msg}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-red-500/10 border border-red-500/20">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span className="text-red-600 dark:text-red-400 font-medium">Error</span>
+                    <span className="text-surface-400">·</span>
+                    <span className="text-surface-500">{testResult.msg}</span>
+                  </span>
+                )
+              )}
+            </div>
+          </div>
         )}
-
-        <div className="flex items-center gap-3 pt-1 flex-wrap">
-          <Button variant="secondary" size="sm" onClick={handleTest} loading={testing} disabled={testing}>
-            {!testing && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>}
-            {t('settings.providers.testConnection')}
-          </Button>
-          {testResult && (
-            testResult.ok ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-emerald-500/10 border border-emerald-500/20">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg>
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">OK</span>
-                <span className="text-surface-400">·</span>
-                <span className="text-surface-500 tabular-nums">{testResult.msg}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-red-500/10 border border-red-500/20">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-red-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <span className="text-red-600 dark:text-red-400 font-medium">Error</span>
-                <span className="text-surface-400">·</span>
-                <span className="text-surface-500">{testResult.msg}</span>
-              </span>
-            )
-          )}
-        </div>
       </div>
     </div>
   );

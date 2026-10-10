@@ -139,6 +139,28 @@ body {
 @keyframes rt-glow-spin {
   to { --rt-glow-angle: 360deg; }
 }
+@keyframes onbFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Crossfade used by the hero. A little blur carries the dissolve so the
+   swap reads as soft rather than as two hard cuts meeting. */
+@keyframes onbFadeInSoft {
+  from { opacity: 0; filter: blur(7px); }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes onbFadeOutSoft {
+  from { opacity: 1; filter: blur(0); }
+  to { opacity: 0; filter: blur(7px); }
+}
+.onb-fade-in {
+  animation: onbFadeInSoft 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.onb-fade-out {
+  animation: onbFadeOutSoft 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rt-glow-card::before { animation: none; }
 }
@@ -352,4 +374,26 @@ body {
   box-shadow:
     0 1px 0 #282726,
     0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* ── Onboarding hero text sequence ────────────────────────────────── */
+@keyframes onbMorphIn {
+  from { opacity: 0; transform: translateY(12px); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.onb-morph {
+  animation: onbMorphIn 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes onbRiseIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.onb-rise {
+  animation: onbRiseIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-morph, .onb-rise { animation-duration: 0.01ms; }
+  [style*='onbFadeIn'], .onb-fade-in, .onb-fade-out { animation-duration: 0.01ms; }
 }

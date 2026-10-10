@@ -3,7 +3,7 @@ import { useConfigStore } from '../../stores/configStore';
 import { useTranslation } from '../../i18n';
 import logoSrc from '../../assets/logo.png';
 
-export type PageID = 'dashboard' | 'dictation' | 'history' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'analytics' | 'guide';
+export type PageID = 'dashboard' | 'dictation' | 'history' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide';
 
 interface SidebarProps {
   current: PageID;
@@ -41,11 +41,6 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     id: 'knowledgeGraph',
     i18nKey: 'sidebar.knowledgeGraph',
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M2 12a10 10 0 0 1 10-10"/><path d="M2 12a10 10 0 0 0 10 10"/><path d="M12 22a10 10 0 0 0 10-10"/></svg>,
-  },
-  {
-    id: 'analytics',
-    i18nKey: 'sidebar.analytics',
-    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>,
   },
 ];
 

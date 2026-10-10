@@ -6,3 +6,5 @@ export { Slider } from './Slider';
 export { HotkeyCapture } from './HotkeyCapture';
 export { SettingSection } from './SettingSection';
 export { SettingRow } from './SettingRow';
+export { MorphOrb } from './MorphOrb';
+export type { MorphOrbProps, MorphOrbStrings } from './MorphOrb';

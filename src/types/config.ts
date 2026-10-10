@@ -5,11 +5,185 @@
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-/** Groq API endpoint (hardcoded) */
+/** Groq API endpoint (legacy single-provider path) */
 export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 
 /** Groq model to use for LLM post-processing */
 export const GROQ_MODEL = 'openai/gpt-oss-20b';
+
+// ─── LLM Providers (bring your own) ──────────────────────────────────────────
+
+/**
+ * Request shape the provider speaks.
+ * - `openai`    POST {baseUrl}/chat/completions, Authorization: Bearer
+ * - `anthropic` POST {baseUrl}/messages, x-api-key + anthropic-version
+ */
+export type LLMApiStyle = 'openai' | 'anthropic';
+
+export interface LLMProviderDef {
+  id: string;
+  name: string;
+  style: LLMApiStyle;
+  /** Base URL WITHOUT a trailing slash and WITHOUT the path suffix */
+  defaultBaseUrl: string;
+  /** Suggested models; the field stays free-text so any id can be typed */
+  models: string[];
+  defaultModel: string;
+  apiKeyPlaceholder: string;
+  /** Providers that need no credentials (local runtimes) */
+  requiresKey: boolean;
+  docsUrl?: string;
+}
+
+/**
+ * Data-driven provider table. Adding a provider means adding one entry here —
+ * resolution, validation and the settings UI are all generic.
+ */
+export const LLM_PROVIDERS: LLMProviderDef[] = [
+  {
+    id: 'groq',
+    name: 'Groq',
+    style: 'openai',
+    defaultBaseUrl: 'https://api.groq.com/openai/v1',
+    models: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'qwen/qwen3-32b'],
+    defaultModel: 'openai/gpt-oss-20b',
+    apiKeyPlaceholder: 'gsk_...',
+    requiresKey: true,
+    docsUrl: 'https://console.groq.com/keys',
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    style: 'openai',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'o4-mini'],
+    defaultModel: 'gpt-4o-mini',
+    apiKeyPlaceholder: 'sk-...',
+    requiresKey: true,
+    docsUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    id: 'anthropic',
+    name: 'Anthropic',
+    style: 'anthropic',
+    defaultBaseUrl: 'https://api.anthropic.com/v1',
+    models: ['claude-haiku-4-5-20251001', 'claude-sonnet-4-5-20250929', 'claude-opus-4-5-20251101'],
+    defaultModel: 'claude-haiku-4-5-20251001',
+    apiKeyPlaceholder: 'sk-ant-...',
+    requiresKey: true,
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    style: 'openai',
+    defaultBaseUrl: 'https://openrouter.ai/api/v1',
+    models: ['anthropic/claude-sonnet-4.5', 'openai/gpt-4o-mini', 'google/gemini-2.0-flash-001', 'meta-llama/llama-3.3-70b-instruct'],
+    defaultModel: 'anthropic/claude-sonnet-4.5',
+    apiKeyPlaceholder: 'sk-or-...',
+    requiresKey: true,
+    docsUrl: 'https://openrouter.ai/keys',
+  },
+  {
+    id: 'siliconflow',
+    name: 'SiliconFlow',
+    style: 'openai',
+    defaultBaseUrl: 'https://api.siliconflow.cn/v1',
+    models: ['Qwen/Qwen2.5-7B-Instruct', 'deepseek-ai/DeepSeek-V3', 'meta-llama/Llama-3.3-70B-Instruct'],
+    defaultModel: 'Qwen/Qwen2.5-7B-Instruct',
+    apiKeyPlaceholder: 'sk-...',
+    requiresKey: true,
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    style: 'openai',
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+    defaultModel: 'deepseek-chat',
+    apiKeyPlaceholder: 'sk-...',
+    requiresKey: true,
+    docsUrl: 'https://platform.deepseek.com/api_keys',
+  },
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    style: 'openai',
+    defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    models: ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'],
+    defaultModel: 'gemini-2.0-flash',
+    apiKeyPlaceholder: 'AIza...',
+    requiresKey: true,
+    docsUrl: 'https://aistudio.google.com/app/apikey',
+  },
+  {
+    id: 'ollama',
+    name: 'Ollama (local)',
+    style: 'openai',
+    defaultBaseUrl: 'http://localhost:11434/v1',
+    models: ['llama3.2', 'qwen2.5', 'mistral'],
+    defaultModel: 'llama3.2',
+    apiKeyPlaceholder: '',
+    requiresKey: false,
+  },
+  {
+    id: 'custom',
+    name: 'Custom / OpenAI-compatible',
+    style: 'openai',
+    defaultBaseUrl: '',
+    models: [],
+    defaultModel: '',
+    apiKeyPlaceholder: 'sk-...',
+    requiresKey: true,
+  },
+];
+
+export const LLM_PROVIDER_MAP: Record<string, LLMProviderDef> = Object.fromEntries(
+  LLM_PROVIDERS.map((p) => [p.id, p]),
+);
+
+export interface LLMProviderConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+export interface ResolvedLLMProvider {
+  id: string;
+  name: string;
+  style: LLMApiStyle;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+/** Strip a trailing slash so `${baseUrl}/chat/completions` never doubles up */
+export function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+/**
+ * Resolve the active provider's connection settings.
+ * Falls back to the legacy `groqApiKey` when `llmProviders` is still empty,
+ * so upgrading users keep working without a manual re-entry.
+ */
+export function getLLMProviderOpts(config: AppConfig): ResolvedLLMProvider | null {
+  const id = config.activeLlmProvider || 'groq';
+  const def = LLM_PROVIDER_MAP[id] ?? LLM_PROVIDER_MAP.groq;
+
+  // Key off the resolved def, not the raw id — an unknown id falls back to the
+  // Groq definition, so it must also read Groq's stored key.
+  const stored = config.llmProviders?.[def.id];
+  const apiKey = stored?.apiKey || (def.id === 'groq' ? config.groqApiKey || '' : '');
+  const baseUrl = normalizeBaseUrl(stored?.baseUrl || def.defaultBaseUrl);
+  const model = stored?.model || def.defaultModel;
+
+  if (!baseUrl) return null;
+  if (def.requiresKey && !apiKey) return null;
+  if (!model) return null;
+
+  return { id: def.id, name: def.name, style: def.style, baseUrl, model, apiKey };
+}
 
 /** Favourite local Whisper model (GGML format) */
 export const WHISPER_MODEL = 'ggml-small.bin';
@@ -181,8 +355,13 @@ export interface AppConfig {
   /** @deprecated Will be removed after first migration */
   providers: Record<string, { apiKey: string; baseUrl: string; sttModel: string; llmModel: string }>;
 
-  // LLM (Groq only)
+  // LLM (multi-provider)
+  /** Legacy single Groq key — kept so migration can move it into `llmProviders` */
   groqApiKey: string;
+  /** Per-provider credentials and endpoint, keyed by LLMProviderDef.id */
+  llmProviders: Record<string, LLMProviderConfig>;
+  /** Which provider `llmProviders` entry is currently active */
+  activeLlmProvider: string;
 
   // General
   theme: 'system' | 'dark' | 'light';
@@ -250,6 +429,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   providers: {},
 
   groqApiKey: '',
+  llmProviders: {},
+  activeLlmProvider: 'groq',
 
   theme: 'light',
   uiLanguage: 'auto',

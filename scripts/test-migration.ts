@@ -115,13 +115,25 @@ test('cerebrasApiKey is renamed to groqApiKey', () => {
 });
 
 test('existing groqApiKey takes priority', () => {
+  const { config } = migrateConfig({
+    cerebrasApiKey: 'sk-cerebras',
+    groqApiKey: 'sk-groq',
+    providers: {},
+  });
+  assert.equal(config.groqApiKey, 'sk-groq');
+  assert.equal((config as any).cerebrasApiKey, undefined);
+});
+
+test('existing groqApiKey is also seeded into llmProviders', () => {
+  // The provider seed is a genuine change, so it must report `changed: true`
+  // and be persisted — otherwise the seeded entry never reaches disk.
   const { config, changed } = migrateConfig({
     cerebrasApiKey: 'sk-cerebras',
     groqApiKey: 'sk-groq',
     providers: {},
   });
-  assert.equal(changed, false);
-  assert.equal(config.groqApiKey, 'sk-groq');
+  assert.equal(changed, true);
+  assert.equal(config.llmProviders.groq.apiKey, 'sk-groq');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

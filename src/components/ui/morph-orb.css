@@ -1,0 +1,649 @@
+/* ───────────────────────────────────────────────────────────────────────────
+   MorphOrb — thinking-orb + input.
+
+   Every visual state here is driven from JS via custom properties on
+   .mo-actor (--w --h --r --oPill --oBall --oCard …) and on .mo-root
+   (--oCenter). The timeline engine in MorphOrb.tsx writes those every frame;
+   this file only declares the initial values and how they are painted.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes mo-spin {
+  to { --angle: 360deg; }
+}
+
+@keyframes mo-drift {
+  from { transform: translateX(-14%); }
+  to { transform: translateX(14%); }
+}
+
+@keyframes mo-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes mo-dot {
+  0%, 80%, 100% { opacity: .25; }
+  40% { opacity: 1; }
+}
+
+@keyframes mo-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes mo-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-6px); }
+}
+
+@keyframes mo-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mo-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes mo-shake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(calc(-50% - 4px), -50%); }
+  75% { transform: translate(calc(-50% + 4px), -50%); }
+}
+
+/* ───────────────────────────── root ───────────────────────────── */
+
+.mo-root {
+  --mo-fg: #0c0b0a;
+  --mo-muted: #787674;
+  --mo-surface: #ffffff;
+  --mo-surface-2: #f2f1f0;
+  --mo-border: rgba(12, 11, 10, 0.10);
+  --mo-accent: #0d7b6a;
+  --mo-accent-soft: rgba(13, 123, 106, 0.12);
+  --oCenter: 0;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--mo-fg);
+}
+
+.dark .mo-root {
+  --mo-fg: #f5f3f0;
+  --mo-muted: #a3a1a0;
+  --mo-surface: #1a1918;
+  --mo-surface-2: #232120;
+  --mo-border: rgba(255, 255, 255, 0.12);
+  --mo-accent: #6cb9a8;
+  --mo-accent-soft: rgba(108, 185, 168, 0.16);
+}
+
+/* ambient wash behind everything */
+.mo-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 50% 46%, var(--mo-accent-soft) 0%, transparent 62%),
+    radial-gradient(80% 50% at 50% 100%, rgba(0, 0, 0, 0.04) 0%, transparent 70%);
+  opacity: calc(0.35 + var(--oCenter) * 0.65);
+  transition: opacity .3s ease;
+  pointer-events: none;
+}
+
+.dark .mo-bg {
+  background:
+    radial-gradient(120% 80% at 50% 46%, rgba(108, 185, 168, 0.10) 0%, transparent 62%),
+    radial-gradient(80% 50% at 50% 100%, rgba(0, 0, 0, 0.45) 0%, transparent 70%);
+}
+
+/* soft glow pooled under the orb */
+.mo-halo {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--mo-accent) 0%, transparent 68%);
+  filter: blur(46px);
+  opacity: calc(var(--oCenter) * 0.24);
+  pointer-events: none;
+}
+
+/* ─────────────────────── mover + comet trail ─────────────────────── */
+
+.mo-mover {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.mo-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.75) 0%, rgba(52, 211, 153, 0) 70%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ───────────────────────────── actor ───────────────────────────── */
+
+.mo-actor {
+  --w: 360px;
+  --h: 60px;
+  --r: 999px;
+  --oGlow: 1;
+  --oHalo: 0;
+  --oPill: 1;
+  --oBall: 0;
+  --oGreen: 0;
+  --oCard: 0;
+  --oRing: 1;
+  --oInput: 1;
+  --oAur: 1;
+  --inScale: 1;
+  --gs: 0.55;
+  --cs: 1;
+  --hOp: 0;
+  --dotS: 0;
+  --bloom: 1;
+
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--r);
+  transform: translate(-50%, -50%);
+  will-change: width, height, border-radius;
+}
+
+/* ambient shadow cast by the pill */
+.mo-underglow {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  width: 78%;
+  height: 34px;
+  margin-left: -39%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.22) 0%, transparent 72%);
+  filter: blur(10px);
+  opacity: calc(var(--oGlow) * 0.9);
+  transform: scale(var(--gs));
+  pointer-events: none;
+}
+
+.dark .mo-underglow {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 0%, transparent 72%);
+}
+
+/* the pill surface itself */
+.mo-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mo-surface);
+  border: 1px solid var(--mo-border);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 12px 34px rgba(0, 0, 0, 0.10);
+  overflow: hidden;
+  opacity: var(--oPill);
+  pointer-events: none;
+}
+
+.dark .mo-surface {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 34px rgba(0, 0, 0, 0.55);
+}
+
+/* drifting colour wash inside the pill */
+.mo-aurora {
+  position: absolute;
+  inset: -40%;
+  opacity: var(--oAur);
+  animation: mo-spin 9s linear infinite;
+  background: conic-gradient(
+    from var(--angle),
+    rgba(13, 123, 106, 0.00) 0deg,
+    rgba(13, 123, 106, 0.16) 70deg,
+    rgba(52, 211, 153, 0.22) 150deg,
+    rgba(13, 123, 106, 0.00) 240deg,
+    rgba(93, 95, 226, 0.12) 300deg,
+    rgba(13, 123, 106, 0.00) 360deg
+  );
+}
+
+.mo-aurora i {
+  position: absolute;
+  width: 42%;
+  height: 120%;
+  top: -10%;
+  border-radius: 50%;
+  filter: blur(26px);
+  animation: mo-drift 7s ease-in-out infinite alternate;
+}
+
+.mo-aurora i:nth-child(1) { left: 4%; background: rgba(52, 211, 153, 0.30); }
+.mo-aurora i:nth-child(2) { left: 28%; background: rgba(13, 123, 106, 0.22); animation-delay: -1.4s; }
+.mo-aurora i:nth-child(3) { left: 52%; background: rgba(93, 95, 226, 0.16); animation-delay: -2.8s; }
+.mo-aurora i:nth-child(4) { left: 74%; background: rgba(52, 211, 153, 0.24); animation-delay: -4.2s; }
+
+/* the shrunken sphere during launch */
+.mo-ball {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #d7f2e8 34%, #8fd9c2 68%, #4fb79a 100%);
+  box-shadow: 0 6px 22px rgba(13, 123, 106, 0.30);
+  opacity: var(--oBall);
+  pointer-events: none;
+}
+
+.dark .mo-ball {
+  background: radial-gradient(circle at 34% 28%, #e8fff7 0%, #9fdfcc 34%, #3f9c84 70%, #16634f 100%);
+  box-shadow: 0 6px 26px rgba(108, 185, 168, 0.28);
+}
+
+/* green success bloom shown while condensing */
+.mo-halo-green {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.55) 0%, transparent 66%);
+  filter: blur(30px);
+  opacity: calc(var(--oGreen) * 0.75);
+  pointer-events: none;
+}
+
+.mo-green {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 40%, rgba(52, 211, 153, 0.32) 0%, rgba(16, 185, 129, 0.10) 60%, transparent 78%);
+  opacity: var(--oGreen);
+  pointer-events: none;
+}
+
+/* frosted plate behind the answer */
+.mo-card {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mo-surface);
+  border: 1px solid var(--mo-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.10);
+  opacity: var(--oCard);
+  filter: blur(calc((1 - var(--bloom)) * 14px));
+  pointer-events: none;
+}
+
+/* the ring the pill collapses into */
+.mo-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid var(--mo-accent);
+  opacity: calc(var(--oRing) * 0.55);
+  pointer-events: none;
+}
+
+/* ───────────────────────────── input ───────────────────────────── */
+
+.mo-input {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 20px;
+  border-radius: inherit;
+  opacity: var(--oInput);
+  transform: scale(var(--inScale));
+  transform-origin: center;
+}
+
+.mo-input[inert] {
+  pointer-events: none;
+}
+
+.mo-spark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mo-accent);
+  transition: transform .35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mo-actor[data-typing] .mo-spark {
+  transform: rotate(90deg) scale(1.12);
+}
+
+.mo-field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--mo-fg);
+}
+
+.mo-field::placeholder {
+  color: var(--mo-muted);
+  opacity: .75;
+}
+
+.mo-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mo-surface-2);
+  color: var(--mo-muted);
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, transform .2s ease;
+}
+
+.mo-send svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mo-send[data-ready] {
+  background: var(--mo-accent);
+  color: #fff;
+}
+
+.mo-send[data-ready]:hover {
+  transform: translateY(-1px);
+}
+
+.mo-send:active {
+  transform: scale(0.94);
+}
+
+/* ───────────────────────── orb + pulse ───────────────────────── */
+
+.mo-orb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  margin: -110px 0 0 -110px;
+  pointer-events: none;
+}
+
+.mo-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 132px;
+  height: 132px;
+  margin: -66px 0 0 -66px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(52, 211, 153, 0.7);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ───────────────────────────── answer ───────────────────────────── */
+
+.mo-answer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 40px);
+  max-height: calc(100% - 28px);
+  padding: 0 4px;
+  transform: translate(-50%, -50%);
+  opacity: var(--oCard);
+  pointer-events: none;
+  outline: none;
+}
+
+.mo-a-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mo-accent);
+  opacity: var(--hOp);
+}
+
+.mo-a-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(var(--dotS));
+}
+
+.mo-a-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--mo-fg);
+  opacity: var(--hOp);
+  mask-image: linear-gradient(180deg, #000 0%, #000 82%, transparent 100%);
+}
+
+.mo-w {
+  display: inline;
+}
+
+/* ─────────────────────────── status line ─────────────────────────── */
+
+.mo-status {
+  --sOp: 0;
+  --sTy: 6px;
+
+  position: absolute;
+  left: 50%;
+  top: calc(46% - 118px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  transform: translate(-50%, var(--sTy));
+  opacity: var(--sOp);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--mo-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.mo-lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mo-lab.mo-in { animation: mo-in .28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.mo-lab.mo-out { animation: mo-out .28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.mo-lab-t {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+}
+
+.mo-lab-done {
+  background: linear-gradient(90deg, var(--mo-accent) 0%, #34d399 40%, var(--mo-accent) 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: mo-shimmer 2.4s linear infinite;
+  font-weight: 600;
+}
+
+.mo-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mo-dots i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: mo-dot 1.3s infinite ease-in-out;
+}
+
+.mo-dots i:nth-child(2) { animation-delay: .18s; }
+.mo-dots i:nth-child(3) { animation-delay: .36s; }
+
+/* ─────────────────────────── reset button ─────────────────────────── */
+
+.mo-reset {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  padding: 7px 16px;
+  border: 1px solid var(--mo-border);
+  border-radius: 999px;
+  background: var(--mo-surface);
+  color: var(--mo-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, color .2s ease, border-color .2s ease;
+}
+
+.mo-root[data-phase='answered'] .mo-reset {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mo-reset:hover {
+  color: var(--mo-fg);
+  border-color: var(--mo-accent);
+}
+
+/* ─────────────────────── shake / flash / a11y ─────────────────────── */
+
+.mo-actor[data-shake] {
+  animation: mo-shake .26s ease-in-out;
+}
+
+.mo-actor[data-flash] .mo-field {
+  animation: mo-fade-out .2s ease both, mo-fade-in .2s ease .2s both;
+}
+
+.mo-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ───────────────────────────── debug ───────────────────────────── */
+
+.mo-debug {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--mo-surface-2);
+  border: 1px solid var(--mo-border);
+  font-size: 11px;
+  color: var(--mo-muted);
+}
+
+.mo-chip {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--mo-accent-soft);
+  color: var(--mo-accent);
+  font-weight: 600;
+}
+
+.mo-debug button {
+  border: 1px solid var(--mo-border);
+  border-radius: 6px;
+  background: var(--mo-surface);
+  color: inherit;
+  font: inherit;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+/* ─────────────────────── reduced motion ─────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-aurora,
+  .mo-aurora i,
+  .mo-dots i {
+    animation: none;
+  }
+
+  .mo-actor[data-shake] {
+    animation: none;
+  }
+
+  .mo-lab.mo-in,
+  .mo-lab.mo-out {
+    animation-duration: .01ms;
+  }
+}

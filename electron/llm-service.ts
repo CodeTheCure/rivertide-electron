@@ -1,10 +1,10 @@
 /**
  * Electron main-process LLM service.
- * Groq-only — hardcoded model and base URL.
- * Handles post-processing, rewriting, and connection testing.
+ * Multi-provider — dispatches on the active provider's API style.
+ * Handles post-processing, rewriting, chat, and connection testing.
  */
 
-import { AppConfig, GROQ_BASE_URL, GROQ_MODEL, SpeechAnalysis } from '../src/types/config';
+import { AppConfig, GROQ_BASE_URL, GROQ_MODEL, SpeechAnalysis, getLLMProviderOpts, ResolvedLLMProvider } from '../src/types/config';
 import type { CapturedContext } from './context-capture';
 import { buildAnalysisPrompt, parseAnalysisResult, getEmptyAnalysis, shouldAnalyze } from './speech-analysis';
 import { errMsg } from './utils';
@@ -219,41 +219,115 @@ export function buildSystemPrompt(
 
 export class LLMService {
 
+  /**
+   * Resolve the active provider, falling back to the legacy hardcoded Groq
+   * path if `llmProviders` has not been populated yet.
+   */
+  private resolveProvider(): ResolvedLLMProvider {
+    const config = this.getConfig();
+    const opts = getLLMProviderOpts(config);
+    if (opts) return opts;
+    return {
+      id: 'groq',
+      name: 'Groq',
+      style: 'openai',
+      baseUrl: GROQ_BASE_URL,
+      model: GROQ_MODEL,
+      apiKey: config.groqApiKey || '',
+    };
+  }
+
+  /** Build headers + body for the provider's request shape. */
+  private buildRequest(
+    p: ResolvedLLMProvider,
+    messages: ChatMessage[],
+    opts: { temperature?: number; topP?: number; maxTokens?: number },
+  ): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
+    if (p.style === 'anthropic') {
+      // Anthropic takes `system` as a top-level field, not a message role.
+      const system = messages
+        .filter((m) => m.role === 'system')
+        .map((m) => (typeof m.content === 'string' ? m.content : ''))
+        .join('\n\n');
+      const rest = messages.filter((m) => m.role !== 'system');
+      return {
+        url: `${p.baseUrl}/messages`,
+        headers: {
+          'content-type': 'application/json',
+          'x-api-key': p.apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: {
+          model: p.model,
+          max_tokens: opts.maxTokens ?? 4096,
+          temperature: opts.temperature ?? 0.6,
+          system: system || undefined,
+          messages: rest.map((m) => ({ role: m.role, content: m.content })),
+        },
+      };
+    }
+
+    return {
+      url: `${p.baseUrl}/chat/completions`,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${p.apiKey}`,
+      },
+      body: {
+        model: p.model,
+        messages,
+        temperature: opts.temperature ?? 0.6,
+        top_p: opts.topP ?? 0.95,
+        max_completion_tokens: opts.maxTokens ?? 4096,
+      },
+    };
+  }
+
+  /** Pull the assistant text out of either response shape. */
+  private parseResponse(p: ResolvedLLMProvider, json: any): string {
+    if (p.style === 'anthropic') {
+      const content = json?.content;
+      if (Array.isArray(content)) {
+        return content
+          .filter((b: any) => b?.type === 'text' && typeof b.text === 'string')
+          .map((b: any) => b.text)
+          .join('')
+          .trim();
+      }
+      return typeof content === 'string' ? content.trim() : '';
+    }
+    return json?.choices?.[0]?.message?.content?.trim() ?? '';
+  }
+
   private async call(opts: {
     messages: ChatMessage[];
     temperature?: number; topP?: number; maxTokens?: number;
   }): Promise<string> {
-    const config = this.getConfig();
-    if (!config.groqApiKey) throw new Error('Groq API key not configured');
+    const p = this.resolveProvider();
+    if (p.apiKey === '' && p.id !== 'ollama') {
+      throw new Error(`No API key configured for ${p.name}. Add one in Settings → Providers.`);
+    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30_000);
 
     try {
-      const res = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+      const { url, headers, body } = this.buildRequest(p, opts.messages, opts);
+      const res = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.groqApiKey}`,
-        },
-        body: JSON.stringify({
-          model: GROQ_MODEL,
-          messages: opts.messages,
-          temperature: opts.temperature ?? 0.6,
-          top_p: opts.topP ?? 0.95,
-          max_completion_tokens: opts.maxTokens ?? 4096,
-        }),
+        headers,
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
 
       if (!res.ok) {
         const err = await res.text().catch(() => '');
-        throw new Error(`LLM ${res.status}: ${err.slice(0, 300)}`);
+        throw new Error(`${p.name} ${res.status}: ${err.slice(0, 300)}`);
       }
 
       const json = await res.json();
-      const content = json.choices?.[0]?.message?.content?.trim();
-      if (!content) throw new Error('Empty LLM response');
+      const content = this.parseResponse(p, json);
+      if (!content) throw new Error(`Empty response from ${p.name}`);
       return content;
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') throw new Error('LLM request timed out (30s)');

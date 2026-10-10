@@ -105,6 +105,13 @@ export function startFnMonitor(onToggle: () => void, onReregister: () => void) {
       console.error('[FnMonitor]', data.toString().trim());
     });
 
+    state.fnMonitorProcess.on('error', (err) => {
+      console.error('[FnMonitor] spawn failed:', err.message);
+      rl.close();
+      unregisterFnCombos();
+      state.fnMonitorProcess = null;
+    });
+
     state.fnMonitorProcess.on('exit', (code) => {
       if (code !== null && code !== 0) console.warn('[FnMonitor] exited with code', code);
       rl.close();
