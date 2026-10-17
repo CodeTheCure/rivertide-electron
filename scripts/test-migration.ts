@@ -48,13 +48,13 @@ test('migrates string[] to DictionaryEntry[]', () => {
 
 test('does not re-migrate already-migrated dictionary', () => {
   const entries = [{ word: 'x', source: 'manual' as const, addedAt: 123 }];
-  const { config, changed } = migrateConfig({ personalDictionary: entries });
+  const { config, changed } = migrateConfig({ personalDictionary: entries, muteSystemAudioDefaultApplied: true });
   assert.equal(changed, false);
   assert.equal(config.personalDictionary[0].addedAt, 123);
 });
 
 test('empty dictionary is untouched', () => {
-  const { changed } = migrateConfig({ personalDictionary: [] });
+  const { changed } = migrateConfig({ personalDictionary: [], muteSystemAudioDefaultApplied: true });
   assert.equal(changed, false);
 });
 
@@ -68,13 +68,13 @@ test('old non-local sttProvider is migrated to local', () => {
 });
 
 test('local sttProvider is preserved', () => {
-  const { config, changed } = migrateConfig({ sttProvider: 'local' });
+  const { config, changed } = migrateConfig({ sttProvider: 'local', muteSystemAudioDefaultApplied: true });
   assert.equal(changed, false);
   assert.equal(config.sttProvider, 'local');
 });
 
 test('empty sttProvider stays empty', () => {
-  const { config, changed } = migrateConfig({ sttProvider: '' });
+  const { config, changed } = migrateConfig({ sttProvider: '', muteSystemAudioDefaultApplied: true });
   assert.equal(config.sttProvider, '');
   assert.equal(changed, false);
 });
@@ -96,7 +96,7 @@ test('providers as array gets replaced with empty object', () => {
 });
 
 test('empty providers stays empty', () => {
-  const { config, changed } = migrateConfig({ providers: {} });
+  const { config, changed } = migrateConfig({ providers: {}, muteSystemAudioDefaultApplied: true });
   assert.equal(changed, false);
   assert.deepEqual(config.providers, {});
 });

@@ -13,7 +13,10 @@ export function migrateConfig(raw: any): { config: AppConfig; changed: boolean }
 
   // The old default muted system audio and had no setting to control it.
   // Turn that inherited default off once, while preserving future user choices.
-  if (typeof raw.muteSystemAudioDefaultApplied !== 'boolean') {
+  // A brand-new install has no persisted settings to migrate; DEFAULT_CONFIG
+  // already contains the new opt-in value and migration marker. Only legacy
+  // non-empty config files need this one-time normalization.
+  if (raw && Object.keys(raw).length > 0 && typeof raw.muteSystemAudioDefaultApplied !== 'boolean') {
     result.muteSystemAudio = false;
     result.muteSystemAudioDefaultApplied = true;
     changed = true;
