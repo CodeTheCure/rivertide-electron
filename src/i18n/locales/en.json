@@ -5,6 +5,7 @@
     "history": "History",
     "dictionary": "Dictionary",
     "chat": "AI Chat",
+    "meditation": "Meditation",
     "knowledgeGraph": "Knowledge",
     "settings": "Settings",
     "lightMode": "Light mode",
@@ -18,8 +19,8 @@
     "processing": "Processing...",
     "transcribing": "Transcribing & polishing your text",
     "avgSpeed": "Avg Speed",
-    "heroTitle": "Voice dictation for every app",
-    "heroSubtitle": "Press {hotkey} to start and stop voice input. Or hold to say something brief.",
+    "heroTitle": "Voice dictation centered around your journey",
+    "heroSubtitle": "Hold {hotkey} to voice dictate",
     "totalTime": "Total Dictation",
     "totalWords": "Words Dictated",
     "recent": "Recent Transcriptions",
@@ -264,6 +265,8 @@
       "knowledgeGraphTitle": "Knowledge Auto-Extraction",
       "knowledgeGraphDesc": "After each dictation, extract personal facts and add them to your knowledge for personalized AI chat responses",
       "knowledgeGraphPrivacy": "Fully private. All data is saved locally on your machine.",
+      "muteSystemAudio": "Silence other audio while recording",
+      "muteSystemAudioDesc": "Off by default. When enabled, Rivertide temporarily mutes system audio during recording and restores its previous level when recording ends.",
       "voiceAnalytics": "Voice Analytics",
       "voiceAnalyticsDesc": "Analyze speech patterns, fluency, and cognitive wellness metrics from your dictations"
   }
@@ -282,7 +285,7 @@
   "chat": {
     "title": "AI Chat",
     "ctaTitle": "CodeTheCure AI Agents",
-    "ctaDesc": "Sign in to access AI agents, knowledge graphs, and advanced healthcare workflows.",
+    "ctaDesc": "Sign in to access free AI agents, knowledge graphs, and advanced healthcare workflows.",
     "ctaSignIn": "Sign In",
     "ctaSignUp": "Create Account",
     "ctaComingSoon": "Connection between your data analytics, RiverTide, and your CodeTheCure AI chats is coming soon.",

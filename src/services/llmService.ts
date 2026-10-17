@@ -83,7 +83,8 @@ async function browserFetchLLM(
         ],
         temperature: 0.6,
         top_p: 0.95,
-        max_completion_tokens: 4096,
+        max_completion_tokens: p.id === 'groq' && /^openai\/gpt-oss-/i.test(p.model) ? 8192 : 4096,
+        ...(p.id === 'groq' && /^openai\/gpt-oss-/i.test(p.model) ? { reasoning_effort: 'low' } : {}),
       }),
       signal: controller.signal,
     });
@@ -92,7 +93,12 @@ async function browserFetchLLM(
       return { success: false, error: `${p.name} ${res.status}: ${err.slice(0, 300)}` };
     }
     const json = await res.json();
-    const content = json.choices?.[0]?.message?.content?.trim();
+    const rawContent = json.choices?.[0]?.message?.content;
+    const content = typeof rawContent === 'string'
+      ? rawContent.trim()
+      : Array.isArray(rawContent)
+        ? rawContent.filter((part: any) => part?.type === 'text' && typeof part.text === 'string').map((part: any) => part.text).join('').trim()
+        : '';
     if (!content) return { success: false, error: 'No content in LLM response' };
     return { success: true, text: content };
   } catch (e) {

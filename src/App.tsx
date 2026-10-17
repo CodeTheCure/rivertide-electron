@@ -14,6 +14,7 @@ import { GroqGuidePage } from './pages/GroqGuidePage';
 import { SettingsModal } from './pages/settings/SettingsLayout';
 import { OverlayPage } from './pages/OverlayPage';
 import { UpdateNotification } from './components/UpdateNotification';
+import { MeditationPage } from './pages/MeditationPage';
 
 function applyTheme(theme: string) {
   const root = document.documentElement;
@@ -99,9 +100,10 @@ export default function App() {
       case 'dictation': return <DictationPage />;
       case 'history': return <HistoryPage />;
       case 'dictionary': return <DictionaryPage />;
-      case 'chat': return <ChatPage />;
+      case 'chat': return <ChatPage onOpenSettings={() => setSettingsOpen(true)} />;
       case 'knowledgeGraph': return <KnowledgeGraphPage />;
       case 'guide': return <GroqGuidePage onOpenSettings={() => setSettingsOpen(true)} />;
+      case 'meditation': return <MeditationPage />;
     }
   };
 

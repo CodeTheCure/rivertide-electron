@@ -2,7 +2,7 @@ import { globalShortcut, screen } from 'electron';
 import { state, isMac } from './app-state';
 import { muteSystemAudio, restoreSystemAudio } from './audio-control';
 import { captureFullContext, captureScreenAndOcr } from './context-capture';
-import { startFnMonitor } from './fn-monitor';
+import { startFnMonitor, stopFnMonitor } from './fn-monitor';
 import { prepareEditDetection, runEditDetection } from './auto-dict';
 import { updateTrayMenu } from './tray-manager';
 
@@ -12,6 +12,14 @@ const DEBOUNCE_MS = 300;
 
 export function registerShortcuts() {
   globalShortcut.unregisterAll();
+
+  // Onboarding collects the user's shortcut preferences. Keep all recording
+  // entry points disabled until that setup is complete.
+  if (!state.configStore?.get('onboardingCompleted')) {
+    stopFnMonitor();
+    updateTrayMenu(toggleRecording);
+    return;
+  }
 
   const key = state.configStore!.get('globalHotkey') || 'CommandOrControl+Shift+Space';
 
@@ -34,6 +42,11 @@ export function registerShortcuts() {
 }
 
 export function toggleRecording() {
+  if (!state.configStore?.get('onboardingCompleted')) {
+    console.log('[Toggle] onboarding incomplete, ignoring');
+    return;
+  }
+
   const now = Date.now();
   if (now - lastToggleTime < DEBOUNCE_MS) {
     console.log('[Toggle] debounced');
@@ -69,7 +82,7 @@ export function toggleRecording() {
 
   if (state.isRecording && cfg.muteSystemAudio) {
     muteSystemAudio();
-  } else if (!state.isRecording && cfg.muteSystemAudio) {
+  } else if (!state.isRecording && state.savedSystemVolume != null) {
     restoreSystemAudio();
   }
 

@@ -22,6 +22,12 @@ export function setupIPC() {
   ipcMain.handle('config:get', (_e, key: string) => state.configStore!.get(key as any));
   ipcMain.handle('config:set', (event, key: string, val: any) => {
     state.configStore!.set(key as any, val);
+    if (key === 'onboardingCompleted') {
+      if (val) {
+        restartFnMonitor(toggleRecording, registerShortcuts);
+      }
+      registerShortcuts();
+    }
     if (key === 'launchOnStartup') {
       app.setLoginItemSettings({ openAtLogin: !!val });
     }
@@ -327,6 +333,14 @@ export function setupIPC() {
   ipcMain.handle('chat:send', async (_e, message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) => {
     try {
       const cfg = state.configStore!.getAll();
+      if (process.env.GROQ_API_KEY) {
+        const activeId = cfg.activeLlmProvider || 'groq';
+        const activeKey = cfg.llmProviders?.[activeId]?.apiKey || (activeId === 'groq' ? cfg.groqApiKey : '');
+        if (!activeKey) {
+          cfg.groqApiKey = process.env.GROQ_API_KEY;
+          cfg.activeLlmProvider = 'groq';
+        }
+      }
       const kg = cfg.knowledgeGraph || [];
       const response = await state.llmService!.chat(
         [...history, { role: 'user', content: message }],
@@ -334,6 +348,28 @@ export function setupIPC() {
         kg,
       );
       return { success: true, response };
+    } catch (e) {
+      return { success: false, error: errMsg(e) };
+    }
+  });
+
+  ipcMain.handle('speech:groq:synthesize', async (_e, text: string) => {
+    try {
+      const cfg = state.configStore!.getAll();
+      const key = cfg.llmProviders?.groq?.apiKey || cfg.groqApiKey || '';
+      if (!key.trim()) return { success: false, error: 'No API key set in settings, please set at least one in the settings now.' };
+      if (!text?.trim()) return { success: false, error: 'There is no text to read aloud.' };
+      const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'canopylabs/orpheus-v1-english', voice: 'hannah', input: text.slice(0, 200), response_format: 'wav' }),
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(`Groq speech request failed (${response.status}): ${detail.slice(0, 300)}`);
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      return { success: true, audio: bytes.buffer };
     } catch (e) {
       return { success: false, error: errMsg(e) };
     }
@@ -364,6 +400,7 @@ export function setupIPC() {
   ipcMain.handle('groq:testConnection', async () => {
     try {
       const cfg = state.configStore!.getAll();
+      if (!cfg.groqApiKey && process.env.GROQ_API_KEY) cfg.groqApiKey = process.env.GROQ_API_KEY;
       if (!cfg.groqApiKey) throw new Error('Groq API key not configured');
       const msg = await state.llmService!.testConnection(cfg);
       return { success: true, message: msg };

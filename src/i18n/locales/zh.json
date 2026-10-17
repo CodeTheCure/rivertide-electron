@@ -5,6 +5,7 @@
     "history": "历史记录",
     "dictionary": "词典",
     "chat": "AI 助手",
+    "meditation": "冥想",
     "knowledgeGraph": "知识",
     "settings": "设置",
     "lightMode": "浅色模式",
@@ -18,8 +19,8 @@
     "processing": "处理中...",
     "transcribing": "正在转录和润色文本",
     "avgSpeed": "平均速度",
-    "heroTitle": "适用于所有应用的语音听写",
-    "heroSubtitle": "按下 {hotkey} 开始和停止语音输入。或者按住说一些简短的话。",
+    "heroTitle": "以你的旅程为中心的语音听写",
+    "heroSubtitle": "按住 {hotkey} 开始语音听写",
     "totalTime": "总口述时间",
     "totalWords": "口述字数",
     "recent": "最近转录",
@@ -264,6 +265,8 @@
       "knowledgeGraphTitle": "知识自动提取",
       "knowledgeGraphDesc": "每次听写后自动提取个人事实并添加到知识库，用于 AI 助手的个性化回答",
       "knowledgeGraphPrivacy": "完全私密。所有数据仅保存在您的本机上。",
+      "muteSystemAudio": "录音时静音其他音频",
+      "muteSystemAudioDesc": "默认关闭。启用后，Rivertide 会在录音期间暂时静音系统音频，并在录音结束后恢复之前的音量。",
       "voiceAnalytics": "语音分析",
       "voiceAnalyticsDesc": "分析语音模式、流利度和认知健康指标"
   }
@@ -282,7 +285,7 @@
   "chat": {
     "title": "AI 助手",
     "ctaTitle": "CodeTheCure AI 智能体",
-    "ctaDesc": "登录以访问 AI 智能体、知识图谱和高级医疗工作流。",
+    "ctaDesc": "登录即可免费使用 AI 智能体、知识图谱和高级医疗工作流。",
     "ctaSignIn": "登录",
     "ctaSignUp": "创建账号",
     "ctaComingSoon": "您的数据分析、RiverTide 和 CodeTheCure AI 聊天之间的连接即将推出。",

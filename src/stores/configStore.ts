@@ -79,6 +79,11 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
         const raw = localStorage.getItem('rivertide-config');
         if (raw) stored = JSON.parse(raw);
       }
+      if (!window.electronAPI && typeof stored.muteSystemAudioDefaultApplied !== 'boolean') {
+        stored.muteSystemAudio = false;
+        stored.muteSystemAudioDefaultApplied = true;
+        localStorage.setItem('rivertide-config', JSON.stringify(stored));
+      }
       set({ config: { ...DEFAULT_CONFIG, ...stored }, loaded: true });
 
       // Listen for cross-window history sync

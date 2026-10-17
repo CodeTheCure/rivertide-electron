@@ -77,9 +77,37 @@
   overflow: hidden;
   isolation: isolate;
   contain: layout paint;
-  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--mo-fg);
 }
+
+/* Compact voice-mode sphere used in the chat overlay. */
+.rt-voice-sphere {
+  --voice-color: #2f9c91;
+  position: relative;
+  display: grid;
+  width: 108px;
+  height: 108px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--voice-color) 75%, white), var(--voice-color) 48%, color-mix(in srgb, var(--voice-color) 45%, #111827) 100%);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--voice-color) 42%, transparent), inset -10px -12px 24px rgba(0,0,0,.22), inset 7px 8px 20px rgba(255,255,255,.24);
+  transition: background .35s ease, box-shadow .35s ease, transform .35s ease;
+}
+.rt-voice-sphere-core {
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), color-mix(in srgb, var(--voice-color) 42%, transparent) 60%, transparent);
+  filter: blur(2px);
+  opacity: .8;
+}
+.rt-voice-sphere.listening { animation: voice-listening 1.8s ease-in-out infinite; }
+.rt-voice-sphere.processing { --voice-color: #f08a32; }
+.rt-voice-sphere.speaking { --voice-color: #37ad72; animation: voice-speaking 1.15s ease-in-out infinite alternate; }
+@keyframes voice-listening { 50% { box-shadow: 0 0 44px color-mix(in srgb, var(--voice-color) 52%, transparent), inset -10px -12px 24px rgba(0,0,0,.2), inset 7px 8px 20px rgba(255,255,255,.3); } }
+@keyframes voice-speaking { to { transform: translateY(-7px) scale(1.045); } }
 
 .dark .mo-root {
   --mo-fg: #f5f3f0;

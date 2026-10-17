@@ -11,6 +11,14 @@ export function migrateConfig(raw: any): { config: AppConfig; changed: boolean }
   const result = { ...DEFAULT_CONFIG, ...raw };
   let changed = false;
 
+  // The old default muted system audio and had no setting to control it.
+  // Turn that inherited default off once, while preserving future user choices.
+  if (typeof raw.muteSystemAudioDefaultApplied !== 'boolean') {
+    result.muteSystemAudio = false;
+    result.muteSystemAudioDefaultApplied = true;
+    changed = true;
+  }
+
   // Migration 1: personalDictionary string[] → DictionaryEntry[]
   if (Array.isArray(result.personalDictionary) && result.personalDictionary.length > 0
       && typeof result.personalDictionary[0] === 'string') {

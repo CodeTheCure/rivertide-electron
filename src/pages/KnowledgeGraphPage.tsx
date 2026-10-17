@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useConfigStore } from '../stores/configStore';
 import { useTranslation } from '../i18n';
 import type { KnowledgeNode } from '../types/config';
+import riverLogo from '../assets/logo.png';
 
 const CATEGORIES = ['personal', 'work', 'tech', 'health', 'social', 'other'];
 
@@ -79,7 +80,8 @@ function NodeForm({
   );
 }
 
-function GraphView({ nodes, t }: { nodes: KnowledgeNode[]; t: (key: string) => string }) {
+function GraphView({ nodes, t, onDelete }: { nodes: KnowledgeNode[]; t: (key: string) => string; onDelete: (id: string) => void }) {
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const CATEGORY_COLORS: Record<string, string> = {
     personal: '#3b82f6',
     work: '#8b5cf6',
@@ -90,13 +92,30 @@ function GraphView({ nodes, t }: { nodes: KnowledgeNode[]; t: (key: string) => s
   };
 
   const filtered = nodes.filter((node) => node.label.trim());
-  const size = 360;
+  const size = Math.min(1100, Math.max(440, 300 + 100 * Math.sqrt(filtered.length)));
   const center = size / 2;
-  const radius = size / 2 - 60;
+  const radius = size / 2 - 78;
+  const positions: Array<{ x: number; y: number }> = [];
+  filtered.forEach((_, i) => {
+    const baseAngle = i * 2.399963229728653 - Math.PI / 2;
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const angle = baseAngle + attempt * 2.399963229728653;
+      const ring = 0.58 + (((i * 0.61803398875 + attempt * 0.38196601125) % 1) * 0.4);
+      const radial = radius * ring;
+      const candidate = { x: center + radial * Math.cos(angle), y: center + radial * Math.sin(angle) };
+      if (positions.every((point) => Math.hypot(point.x - candidate.x, point.y - candidate.y) >= 76)) {
+        positions.push(candidate);
+        return;
+      }
+    }
+    const angle = baseAngle;
+    positions.push({ x: center + radius * 0.9 * Math.cos(angle), y: center + radius * 0.9 * Math.sin(angle) });
+  });
 
   if (filtered.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center">
+        <svg width="42" height="42" viewBox="0 0 48 48" fill="none" className="mb-4 text-brand-400" aria-hidden="true"><circle cx="24" cy="24" r="5" stroke="currentColor" strokeWidth="2"/><circle cx="8" cy="10" r="3" stroke="currentColor" strokeWidth="2"/><circle cx="40" cy="10" r="3" stroke="currentColor" strokeWidth="2"/><circle cx="8" cy="38" r="3" stroke="currentColor" strokeWidth="2"/><circle cx="40" cy="38" r="3" stroke="currentColor" strokeWidth="2"/><path d="m12 12 8 8m16-8-8 8m-16 16 8-8m16 8-8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
         <p className="text-sm text-surface-400 dark:text-surface-500">{t('knowledgeGraph.noNodes')}</p>
         <p className="text-xs text-surface-400 dark:text-surface-500 mt-1">{t('knowledgeGraph.noNodesHint')}</p>
       </div>
@@ -106,47 +125,45 @@ function GraphView({ nodes, t }: { nodes: KnowledgeNode[]; t: (key: string) => s
   return (
     <div className="flex flex-col items-center justify-center h-full p-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="max-w-full max-h-full">
-        {/* Center node (Rivertide) */}
+        {/* Center node */}
         <circle cx={center} cy={center} r={28} fill="#3b82f6" stroke="var(--graph-stroke, #1e1e1c)" strokeWidth="2" />
-        <text x={center} y={center + 4} textAnchor="middle" fontSize="11" fontWeight="600" fill="#fff">Rivertide</text>
+        <text x={center} y={center + 4} textAnchor="middle" fontSize="11" fontWeight="600" fill="#fff">You</text>
 
         {/* Connections + nodes */}
         {filtered.map((node, i) => {
-          const angle = (i / filtered.length) * Math.PI * 2 - Math.PI / 2;
-          const x = center + radius * Math.cos(angle);
-          const y = center + radius * Math.sin(angle);
+          const { x, y } = positions[i];
           const color = CATEGORY_COLORS[node.category] || '#94a3b8';
-          const shortLabel = node.label.length > 6 ? node.label.slice(0, 5) + '…' : node.label;
-          const shortContent = node.content.length > 18 ? node.content.slice(0, 17) + '…' : node.content;
+          const shortLabel = node.label.length > 14 ? `${node.label.slice(0, 13)}…` : node.label;
+          const tooltipX = Math.max(8, Math.min(size - 238, x < center ? x + 22 : x - 251));
+          const tooltipY = Math.max(8, Math.min(size - 128, y + 20));
           return (
-            <g key={node.id}>
+            <g key={node.id} onMouseEnter={() => setHoveredNodeId(node.id)} onMouseLeave={() => setHoveredNodeId(null)} style={{ cursor: 'pointer' }}>
               <line x1={center} y1={center} x2={x} y2={y} stroke={color} strokeWidth="1.5" opacity="0.35" />
-              <circle cx={x} cy={y} r={16} fill={color} stroke="var(--graph-stroke, #1e1e1c)" strokeWidth="2" />
+              <circle cx={x} cy={y} r={27} fill={color} stroke="var(--graph-stroke, #1e1e1c)" strokeWidth="2" />
               <text
                 x={x}
-                y={y + 3}
+                y={y + 4}
                 textAnchor="middle"
-                fontSize="9"
+                fontSize="8.5"
                 fontWeight="600"
                 fill="#fff"
-                textLength="24"
+                textLength="48"
                 lengthAdjust="spacingAndGlyphs"
                 style={{ pointerEvents: 'none' }}
               >
                 {shortLabel}
               </text>
-              {/* Content/data label below */}
-              <text
-                x={x}
-                y={y + 28}
-                textAnchor="middle"
-                fontSize="8"
-                fill="currentColor"
-                className="text-surface-500 dark:text-surface-400"
-                style={{ pointerEvents: 'none' }}
-              >
-                {shortContent}
-              </text>
+              {hoveredNodeId === node.id && <foreignObject x={tooltipX} y={tooltipY} width="230" height="120" style={{ overflow: 'visible' }}>
+                <div className="rounded-xl border border-surface-200 bg-white p-3 text-left shadow-xl dark:border-surface-700 dark:bg-surface-900">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold text-surface-800 dark:text-surface-100">{node.label}</span>
+                    <button type="button" onClick={() => onDelete(node.id)} aria-label={`Delete ${node.label}`} title="Delete node" className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-surface-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
+                    </button>
+                  </div>
+                  <p className="max-h-[72px] overflow-y-auto whitespace-normal text-[11px] leading-relaxed text-surface-600 dark:text-surface-300">{node.content}</p>
+                </div>
+              </foreignObject>}
             </g>
           );
         })}
@@ -235,7 +252,7 @@ export function KnowledgeGraphPage() {
       {/* Graph view or List view */}
       {showGraph ? (
         <div className="flex-1 overflow-hidden">
-          <GraphView nodes={knowledgeGraph} t={t} />
+          <GraphView nodes={knowledgeGraph} t={t} onDelete={removeKnowledgeNode} />
         </div>
       ) : (
       <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
@@ -252,9 +269,7 @@ export function KnowledgeGraphPage() {
 
         {filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-center">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-brand-300 dark:text-brand-500/40 mb-3">
-              <circle cx="12" cy="12" r="3"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M2 12a10 10 0 0 1 10-10"/><path d="M2 12a10 10 0 0 0 10 10"/><path d="M12 22a10 10 0 0 0 10-10"/>
-            </svg>
+            <img src={riverLogo} alt="Rivertide" className="mb-3 h-10 w-10 object-contain" />
             <p className="text-sm text-surface-400 dark:text-surface-500">{t('knowledgeGraph.noNodes')}</p>
             <p className="text-xs text-surface-400 dark:text-surface-500 mt-1">{t('knowledgeGraph.noNodesHint')}</p>
           </div>
@@ -280,18 +295,6 @@ export function KnowledgeGraphPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-medium text-sm text-surface-900 dark:text-surface-100 truncate">{node.label}</h3>
-                      <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-brand-50 dark:bg-brand-500/10 text-brand-500 dark:text-brand-400">
-                        {t(`knowledgeGraph.cat_${node.category}`)}
-                      </span>
-                      {node.source === 'auto-llm' ? (
-                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400">
-                          {t('knowledgeGraph.autoExtracted')}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                          {t('knowledgeGraph.manualAdded')}
-                        </span>
-                      )}
                     </div>
                     <p className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed whitespace-pre-wrap line-clamp-3">{node.content}</p>
                   </div>

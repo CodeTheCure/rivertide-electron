@@ -343,6 +343,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  provider?: string;
+  elapsedMs?: number;
 }
 
 // ─── Full App Config ────────────────────────────────────────────────────────
@@ -378,7 +380,8 @@ export interface AppConfig {
   // Audio
   selectedMicrophoneId: string;    // '' = default
   soundEnabled: boolean;           // play beep on recording start/stop
-  muteSystemAudio: boolean;        // mute system audio during recording (macOS)
+  muteSystemAudio: boolean;        // temporarily silence other system audio while recording
+  muteSystemAudioDefaultApplied: boolean; // migrate previous releases' enabled-by-default setting once
 
   // Tone Rules
   toneRules: ToneRule[];
@@ -444,7 +447,8 @@ export const DEFAULT_CONFIG: AppConfig = {
 
   selectedMicrophoneId: '',
   soundEnabled: true,
-  muteSystemAudio: true,
+  muteSystemAudio: false,
+  muteSystemAudioDefaultApplied: true,
 
   toneRules: [
     { appPattern: 'gmail', tone: 'professional' },

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useConfigStore } from '../../stores/configStore';
 import { useTranslation } from '../../i18n';
 import logoSrc from '../../assets/logo.png';
+import ctcLogo from '../../assets/codethecure-logo.png';
 
-export type PageID = 'dashboard' | 'dictation' | 'history' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide';
+export type PageID = 'dashboard' | 'dictation' | 'history' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'meditation';
 
 interface SidebarProps {
   current: PageID;
@@ -38,9 +39,14 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
   },
   {
+    id: 'meditation',
+    i18nKey: 'sidebar.meditation',
+    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36"/></svg>,
+  },
+  {
     id: 'knowledgeGraph',
     i18nKey: 'sidebar.knowledgeGraph',
-    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M2 12a10 10 0 0 1 10-10"/><path d="M2 12a10 10 0 0 0 10 10"/><path d="M12 22a10 10 0 0 0 10-10"/></svg>,
+    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5a3 3 0 0 0-5.8 1.4 3.5 3.5 0 0 0-1.1 6.4 3.3 3.3 0 0 0 3 5.7A3.2 3.2 0 0 0 12 20z"/><path d="M12 4.5a3 3 0 0 1 5.8 1.4 3.5 3.5 0 0 1 1.1 6.4 3.3 3.3 0 0 1-3 5.7A3.2 3.2 0 0 1 12 20z"/><path d="M12 4.5v15.2M8.4 8.5c1.6 0 2.4.8 2.4 2m4.8-2c-1.6 0-2.4.8-2.4 2m-4.2 4.4c1.5 0 2.4.7 2.8 1.8m4.2-1.8c-1.5 0-2.4.7-2.8 1.8"/></svg>,
   },
 ];
 
@@ -50,6 +56,11 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const [logoHovered, setLogoHovered] = useState(false);
+  useEffect(() => {
+    if (current !== 'meditation') return;
+    const timer = window.setTimeout(() => setCollapsed(true), 240);
+    return () => window.clearTimeout(timer);
+  }, [current]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -70,7 +81,7 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
             ${logoHovered ? 'bg-surface-100 dark:bg-surface-800/50' : ''}
             py-2 -mx-1 px-3`}
         >
-          <img src={logoSrc} className={`w-6 h-6 rounded shrink-0 ${logoHovered ? 'opacity-90' : ''}`} alt="" />
+          <img src={logoSrc} className={`${collapsed ? 'w-10 h-10 max-w-none' : 'w-6 h-6'} rounded shrink-0 object-contain ${logoHovered ? 'opacity-90' : ''}`} alt="" />
           {!collapsed && (
             <>
               <span className="text-[17px] font-bold text-surface-900 dark:text-surface-100 tracking-tight">
@@ -143,6 +154,9 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           )}
         </button>
+        <a href="https://www.codethecure.app" target="_blank" rel="noopener noreferrer" title="CodeTheCure" aria-label="Open CodeTheCure.app" className="w-9 h-9 flex items-center justify-center rounded-lg">
+          <img src={ctcLogo} alt="" className="h-6 w-6 object-contain" />
+        </a>
       </div>
     </div>
   );

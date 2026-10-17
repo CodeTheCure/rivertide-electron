@@ -4,6 +4,7 @@ import {
   protocol, net, nativeImage,
 } from 'electron';
 import * as path from 'node:path';
+import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { state, isDev, isMac } from './app-state';
 import { ConfigStore } from './config-store';
@@ -16,6 +17,21 @@ import { setupIPC } from './ipc-handlers';
 import { setupAutoUpdater } from './auto-updater';
 import { stopFnMonitor } from './fn-monitor';
 import { restoreSystemAudioSync } from './audio-control';
+
+// Load developer-provided secrets without exposing them to the renderer.
+// Existing process environment values always take precedence.
+function loadLocalEnv() {
+  const envPath = path.join(app.getAppPath(), '.env');
+  try {
+    const contents = fs.readFileSync(envPath, 'utf8');
+    for (const line of contents.split(/\r?\n/)) {
+      const match = line.match(/^\s*(?:export\s+)?GROQ_API_KEY\s*=\s*(.*?)\s*$/);
+      if (match && !process.env.GROQ_API_KEY) {
+        process.env.GROQ_API_KEY = match[1].replace(/^(['"])(.*)\1$/, '$2');
+      }
+    }
+  } catch { /* .env is optional */ }
+}
 
 // ─── Microphone Permissions ─────────────────────────────────────────────────
 
@@ -90,6 +106,7 @@ if (!gotLock) {
 // ─── App Lifecycle ──────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  loadLocalEnv();
   // Register media:// handler — streams local files via net.fetch
   // URL format: media:///absolute/path/to/file (non-standard scheme, raw path after media://)
   const userDataDir = app.getPath('userData');

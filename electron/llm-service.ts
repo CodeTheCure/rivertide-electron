@@ -278,7 +278,8 @@ export class LLMService {
         messages,
         temperature: opts.temperature ?? 0.6,
         top_p: opts.topP ?? 0.95,
-        max_completion_tokens: opts.maxTokens ?? 4096,
+        max_completion_tokens: opts.maxTokens ?? (p.id === 'groq' && /^openai\/gpt-oss-/i.test(p.model) ? 8192 : 4096),
+        ...(p.id === 'groq' && /^openai\/gpt-oss-/i.test(p.model) ? { reasoning_effort: 'low' } : {}),
       },
     };
   }
@@ -296,7 +297,13 @@ export class LLMService {
       }
       return typeof content === 'string' ? content.trim() : '';
     }
-    return json?.choices?.[0]?.message?.content?.trim() ?? '';
+    const content = json?.choices?.[0]?.message?.content;
+    if (typeof content === 'string') return content.trim();
+    if (Array.isArray(content)) {
+      return content.filter((part: any) => part?.type === 'text' && typeof part.text === 'string')
+        .map((part: any) => part.text).join('').trim();
+    }
+    return '';
   }
 
   private async call(opts: {
@@ -327,7 +334,11 @@ export class LLMService {
 
       const json = await res.json();
       const content = this.parseResponse(p, json);
-      if (!content) throw new Error(`Empty response from ${p.name}`);
+      if (!content) {
+        const choice = json?.choices?.[0];
+        const finishReason = choice?.finish_reason ? `; finish_reason=${choice.finish_reason}` : '';
+        throw new Error(`Empty response from ${p.name}${finishReason}`);
+      }
       return content;
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') throw new Error('LLM request timed out (30s)');
@@ -441,9 +452,11 @@ export class LLMService {
       ? `\nAlready-known topics (skip these): ${existingLabels.join(', ')}`
       : '';
 
-    const systemMsg = 'You are a knowledge graph extraction assistant. Extract personal facts about the user. Output ONLY valid JSON. No explanations, no markdown.';
+    const systemMsg = 'You maintain a small, high-quality personal knowledge graph. Be conservative: save only explicit, high-confidence facts that are durable or likely to matter in future conversations. Do not infer, speculate, or turn ordinary dictation into personal facts. Return ONLY valid JSON with no explanations or markdown.';
 
-    const userPrompt = `Extract factual personal information about the user from their dictated text. Capture health conditions, diagnoses, symptoms, treatments, preferences, projects, people, work details, or any personal fact — even casual mentions like "I have X" or "I'm dealing with Y".
+    const userPrompt = `Review the dictated text and identify only important, reusable facts about the user. Prefer stable preferences, ongoing work/projects, important relationships, long-term goals, and clearly stated health needs. A single dictation will usually contain no graph-worthy fact; an empty array is the expected result for routine messages.
+
+Do NOT save greetings, small talk, temporary plans, one-time errands, generic statements, quoted text written for someone else, hypothetical examples, uncertain details, or incidental facts that are unlikely to help later. Save a fact only when the speaker clearly means it as information about themselves or their lasting context. Do not create multiple nodes for small details from one sentence. Skip anything already represented by an existing topic.
 
 ## Raw dictation
 """${raw.slice(0, 2000)}"""
@@ -454,11 +467,11 @@ ${existingStr}
 
 ## Output format
 Return a JSON array of objects with:
-- label: short descriptive title (2-5 words, e.g. "Health condition" or "Work project")
-- content: the specific fact (1-2 sentences)
+- label: a clear, compact title of at most 14 characters, including spaces (for example "Uses Python", "Night shift", or "Food allergy"). This short label appears inside a graph circle.
+- content: the useful detail, with enough context to understand it later (1-2 concise sentences; up to 500 characters)
 - category: one of ${categoriesStr}
 
-Max 3 facts. Extract anything factual about the user — err on the side of including.
+Return at most 2 facts, and usually 0 or 1. Favor accuracy and long-term usefulness over coverage. Do not fill the limit just because facts are present.
 Default to empty array []. Return ONLY valid JSON. Do NOT wrap in code blocks.`;
 
     try {
@@ -467,8 +480,8 @@ Default to empty array []. Return ONLY valid JSON. Do NOT wrap in code blocks.`;
           { role: 'system', content: systemMsg },
           { role: 'user', content: userPrompt },
         ],
-        maxTokens: 500,
-        temperature: 0.3,
+        maxTokens: 400,
+        temperature: 0.1,
       });
 
       return this.parseKGResponse(content, categories);
@@ -580,11 +593,11 @@ function filterKGArray(arr: unknown[], validCategories: string[]): Array<{ label
         && typeof node.category === 'string';
     })
     .map((n) => ({
-      label: (n as Record<string, string>).label.trim(),
-      content: (n as Record<string, string>).content.trim(),
+      label: (n as Record<string, string>).label.trim().slice(0, 14),
+      content: (n as Record<string, string>).content.trim().slice(0, 500),
       category: validCategories.includes((n as Record<string, string>).category)
         ? (n as Record<string, string>).category
         : 'personal',
     }))
-    .slice(0, 3);
+    .slice(0, 2);
 }

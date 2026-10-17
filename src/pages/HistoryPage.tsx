@@ -302,7 +302,6 @@ export function HistoryPage() {
 function DetailModal({ item, onClose, t, onDownloadAudio }: { item: HistoryItem; onClose: () => void; t: (key: string) => string; onDownloadAudio: (item: HistoryItem) => void }) {
   const ctx = item.context;
   const isError = !!item.error;
-  const [expandedPrompt, setExpandedPrompt] = useState(false);
   const [expandedField, setExpandedField] = useState(false);
 
   const hasAnyContext = ctx && (ctx.appName || ctx.selectedText || ctx.fieldText || ctx.screenContext || ctx.url || ctx.clipboardText || ctx.recentTranscriptions?.length);
@@ -506,23 +505,6 @@ function DetailModal({ item, onClose, t, onDownloadAudio }: { item: HistoryItem;
               <p className="text-xs text-surface-400 italic">{t('history.noOutput')}</p>
             )}
 
-            {/* System prompt (collapsible) */}
-            {ctx?.systemPrompt && (
-              <div className="mt-3">
-                <button
-                  onClick={() => setExpandedPrompt(!expandedPrompt)}
-                  className="flex items-center gap-1.5 text-[11px] font-medium text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
-                >
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`transition-transform ${expandedPrompt ? 'rotate-90' : ''}`}>
-                    <path d="m9 18 6-6-6-6"/>
-                  </svg>
-                  {t('history.systemPrompt')}
-                </button>
-                {expandedPrompt && (
-                  <pre className="mt-1.5 text-[11px] text-surface-500 dark:text-surface-400 leading-relaxed whitespace-pre-wrap font-mono bg-surface-50 dark:bg-surface-900 rounded-lg p-3 border border-surface-200 dark:border-surface-800 max-h-64 overflow-y-auto">{ctx.systemPrompt}</pre>
-                )}
-              </div>
-            )}
           </PipelineStep>
 
           {/* ═══ Step 4: Speech Analysis ═══ */}

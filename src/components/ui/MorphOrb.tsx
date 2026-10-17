@@ -26,6 +26,7 @@ type Phase = 'idle' | 'launch' | 'assemble' | 'think' | 'resolve' | 'condense' |
 
 export interface MorphOrbProps {
   onSubmit?: (text: string) => Promise<string> | string;
+  onAnswered?: () => void;
   minThinkMs?: number;
   speed?: number;
   strings?: MorphOrbStrings;
@@ -434,7 +435,7 @@ interface Env {
   getBody: () => HTMLElement | null;
   ui: UI; getSpeed: () => number; isReduced: () => boolean;
 }
-interface RunCfg { onSubmit: (text: string) => Promise<string> | string; minThink: number }
+interface RunCfg { onSubmit: (text: string) => Promise<string> | string; onAnswered?: () => void; minThink: number }
 interface Runtime {
   start(text: string, cfg: RunCfg): boolean;
   escape(): void;
@@ -695,6 +696,7 @@ function createRuntime(env: Env): Runtime {
       env.ui.setPhase('answered');
       env.ui.live('Answer ready: ' + body);
       env.ui.focusAnswer();
+      cfg.onAnswered?.();
     } catch (e) {
       if (e === ABORT) return;
       hard();
@@ -805,7 +807,16 @@ function createRuntime(env: Env): Runtime {
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function MorphOrb(props: MorphOrbProps) {
-  const copy: Copy = useMemo(() => ({ ...DEFAULT_STRINGS, ...(props.strings ?? {}) }), [props.strings]);
+  const labelsKey = props.strings?.labels?.join('\u0000') ?? '';
+  const copy: Copy = useMemo(() => ({ ...DEFAULT_STRINGS, ...(props.strings ?? {}) }), [
+    props.strings?.placeholder,
+    labelsKey,
+    props.strings?.done,
+    props.strings?.answerTitle,
+    props.strings?.answerBody,
+    props.strings?.reset,
+    props.strings?.send,
+  ]);
 
   const [phase, setPhaseState] = useState<Phase>('idle');
   const [value, setValue] = useState('');
@@ -902,6 +913,7 @@ export function MorphOrb(props: MorphOrbProps) {
     });
   const makeCfg = (): RunCfg => ({
     onSubmit: propsRef.current.onSubmit ?? defaultSubmit,
+    onAnswered: propsRef.current.onAnswered,
     minThink: propsRef.current.minThinkMs ?? 3450,
   });
 

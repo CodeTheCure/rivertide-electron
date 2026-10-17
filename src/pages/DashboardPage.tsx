@@ -4,6 +4,7 @@ import { useTranslation } from '../i18n';
 import { friendlyErrorMessage } from '../utils/friendlyError';
 import type { HistoryItem } from '../types/config';
 import logoSrc from '../assets/logo.png';
+import { motion, useMotionValue, useSpring } from 'framer-motion';
 
 /* ── Permission warning banner ── */
 function PermissionWarnings() {
@@ -69,6 +70,10 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [selectedItem, setSelectedItem] = useState<HistoryItem | null>(null);
+  const tiltXInput = useMotionValue(0);
+  const tiltYInput = useMotionValue(0);
+  const tiltX = useSpring(tiltXInput, { stiffness: 190, damping: 22, mass: 0.7 });
+  const tiltY = useSpring(tiltYInput, { stiffness: 190, damping: 22, mass: 0.7 });
 
   useEffect(() => {
     window.electronAPI?.getVersion?.().then((v) => setVersion(v || '1.0.0')).catch(() => setVersion('1.0.0'));
@@ -142,8 +147,9 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
   const recentItems: HistoryItem[] = history.slice(0, 3);
 
   const hotkey = (globalHotkey || 'CommandOrControl+Shift+Space')
-    .replace('CommandOrControl', window.electronAPI?.platform === 'darwin' ? 'Cmd' : 'Ctrl')
+    .replace('CommandOrControl', window.electronAPI?.platform === 'darwin' ? 'CMD' : 'Ctrl')
     .replace(/\+/g, ' + ');
+  const shortcutCopy = t('dashboard.heroSubtitle', { hotkey: '__HOTKEY__' }).split('__HOTKEY__');
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -154,51 +160,40 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
           <PermissionWarnings />
 
           {/* ── Hero ── */}
-          <div className="rt-card p-6 overflow-hidden relative">
-            {/* Glassmorphic texture overlay */}
-            <div className="absolute inset-0 pointer-events-none rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 opacity-[0.35] dark:opacity-[0.2]"
-                style={{
-                  background: `
-                    radial-gradient(ellipse at 20% 50%, rgba(16,185,129,0.12) 0%, transparent 50%),
-                    radial-gradient(ellipse at 80% 30%, rgba(59,130,246,0.10) 0%, transparent 50%),
-                    radial-gradient(ellipse at 50% 80%, rgba(139,92,246,0.08) 0%, transparent 50%)
-                  `,
-                  filter: 'blur(40px)',
-                }}
-              />
-            </div>
-            {/* Subtle logo watermark */}
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-36 h-36 opacity-[0.07] dark:opacity-[0.1] pointer-events-none">
-              <img src={logoSrc} className="w-full h-full object-contain" alt="" />
-            </div>
-            <div className="relative z-10 flex items-start gap-5">
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0">
-                <img src={logoSrc} className="w-10 h-10 rounded-lg" alt="" />
+          <div className="py-3">
+            <div className="flex items-start gap-5">
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0">
+                <img src={logoSrc} className="w-12 h-12 rounded-lg" alt="" />
               </div>
               <div className="flex-1 min-w-0">
                 <h1 className="text-[22px] font-bold text-surface-900 dark:text-surface-100 tracking-tight leading-tight">
                   {t('dashboard.heroTitle')}
                 </h1>
                 <p className="mt-1.5 text-sm text-surface-500 dark:text-surface-400 leading-relaxed">
-                  {t('dashboard.heroSubtitle', { hotkey: '' })}
-                  <kbd className="rt-keycap mx-1.5 align-middle">{hotkey}</kbd>
+                  {shortcutCopy[0]}<kbd className="rt-keycap mx-1.5 align-middle">{hotkey}</kbd>{shortcutCopy[1]}
                 </p>
               </div>
+              <button type="button" onClick={() => onNavigate?.('meditation')} aria-label="Open Meditation" title="Meditation" className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-surface-200 text-surface-500 transition-colors hover:bg-surface-50 hover:text-surface-800 dark:border-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-100">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36"/></svg>
+              </button>
             </div>
           </div>
 
           {/* ── Stats ── */}
           {hasStats && (
-            <div className="rt-card overflow-hidden !p-0 relative">
-              {/* Large logo watermark spanning the card */}
-              <div className="absolute inset-0 flex items-center justify-end pointer-events-none overflow-hidden">
-                <img
-                  src={logoSrc}
-                  className="w-48 h-48 object-contain opacity-[0.08] dark:opacity-[0.12] mr-4"
-                  alt=""
-                />
-              </div>
+            <div style={{ perspective: '1100px' }}>
+              <motion.div
+                className="rt-card overflow-hidden !p-0 relative"
+                style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: 'preserve-3d' }}
+                onMouseMove={(event) => {
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+                  const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+                  tiltXInput.set(-y * 9);
+                  tiltYInput.set(x * 9);
+                }}
+                onMouseLeave={() => { tiltXInput.set(0); tiltYInput.set(0); }}
+              >
               <div className="relative z-10 grid grid-cols-2">
                 <StatCell
                   label={t('dashboard.totalTime')}
@@ -222,6 +217,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
                   border={`border-l border-t ${STAT_BORDER}`}
                 />
               </div>
+              </motion.div>
             </div>
           )}
 
@@ -273,6 +269,19 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
                 )}
               </div>
             )}
+          </div>
+
+          {/* CodeTheCure agents entry point */}
+          <div className="rt-card flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-surface-800 dark:text-surface-200">{t('chat.ctaTitle')}</h2>
+              <p className="mt-1 text-xs leading-relaxed text-surface-500 dark:text-surface-400">{t('chat.ctaDesc')}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <a href="https://www.codethecure.app/login" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">{t('chat.ctaSignIn')}</a>
+              <a href="https://www.codethecure.app/signup" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-surface-200 px-4 py-2 text-sm font-medium text-surface-700 hover:bg-surface-50 dark:border-surface-700 dark:text-surface-300 dark:hover:bg-surface-800">{t('chat.ctaSignUp')}</a>
+            </div>
+            <p className="w-full text-[11px] leading-relaxed text-surface-400 dark:text-surface-500">{t('chat.ctaPrivacy')}</p>
           </div>
         </div>
       </div>
@@ -339,7 +348,7 @@ function RecentItem({ item, expanded, isLast, onClick }: { item: HistoryItem; ex
         ${!isLast ? 'border-b border-surface-100 dark:border-surface-800/50' : ''}
         ${item.error ? 'border-l-2 border-l-red-400' : ''}`}
     >
-      <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/10 flex items-center justify-center text-brand-400">
+      <div className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-brand-400">
         {iconEl}
       </div>
       <div className="flex-1 min-w-0">
