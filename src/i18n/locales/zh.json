@@ -233,7 +233,7 @@
       "auto": "自动（跟随系统）"
   },
     "privacy": {
-      "privacyDesc": "Rivertide 将所有听写历史存储在本地设备上。音频通过 API 调用处理，但不会被服务提供商存储。我们不使用您的数据来训练任何模型。",
+      "privacyDesc": "Rivertide 将设置和已保存的历史记录保存在本机。Whisper 在本机转录音频。AI 功能会将相关文本和上下文发送给您选择的服务商，并遵循该服务商的隐私与数据保留条款。",
       "saveHistory": "保存听写历史",
       "saveHistoryDesc": "启用后，所有转录记录将保存在本地以供查阅",
       "retention": "历史保留期限",
@@ -266,9 +266,7 @@
       "knowledgeGraphDesc": "每次听写后自动提取个人事实并添加到知识库，用于 AI 助手的个性化回答",
       "knowledgeGraphPrivacy": "完全私密。所有数据仅保存在您的本机上。",
       "muteSystemAudio": "录音时静音其他音频",
-      "muteSystemAudioDesc": "默认关闭。启用后，Rivertide 会在录音期间暂时静音系统音频，并在录音结束后恢复之前的音量。",
-      "voiceAnalytics": "语音分析",
-      "voiceAnalyticsDesc": "分析语音模式、流利度和认知健康指标"
+      "muteSystemAudioDesc": "默认关闭。启用后，Rivertide 会在录音期间暂时静音系统音频，并在录音结束后恢复之前的音量。"
   }
 },
   "context": {

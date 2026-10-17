@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CloudShader } from '../components/ui/CloudShader';
-import audioSrc from '../assets/Tranquility.mp3';
+import { meditationAudio } from '../services/meditationAudio';
 
 type BreathPhase = 'inhale' | 'hold' | 'exhale';
 const phases: Array<{ name: BreathPhase; label: string; seconds: number }> = [
@@ -9,30 +9,28 @@ const phases: Array<{ name: BreathPhase; label: string; seconds: number }> = [
   { name: 'exhale', label: 'Breathe out', seconds: 8 },
 ];
 export function MeditationPage() {
-  const audioRef = useRef<HTMLAudioElement>(null);
   const pageRef = useRef<HTMLElement>(null);
-  const [playing, setPlaying] = useState(false);
+  const nativeFullscreenRef = useRef(false);
+  const { playing, volume } = useSyncExternalStore(meditationAudio.subscribe, meditationAudio.getSnapshot);
   const [guided, setGuided] = useState(false);
   const [phaseIndex, setPhaseIndex] = useState(0);
   const [seconds, setSeconds] = useState(6);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [volume, setVolume] = useState(0.3);
   const phase = phases[phaseIndex];
   useEffect(() => {
-    const onFullscreenChange = () => setIsFullscreen(document.fullscreenElement === pageRef.current);
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement === pageRef.current) {
+        nativeFullscreenRef.current = true;
+        setIsFullscreen(true);
+      } else if (nativeFullscreenRef.current) {
+        nativeFullscreenRef.current = false;
+        setIsFullscreen(false);
+      }
+    };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = volume;
-    audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    return () => { audio.pause(); audio.currentTime = 0; };
-  }, []);
-  useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
-  }, [volume]);
+  useEffect(() => { void meditationAudio.play(); }, []);
   useEffect(() => {
     if (!guided) return;
     const timer = window.setInterval(() => setSeconds((value) => {
@@ -43,29 +41,37 @@ export function MeditationPage() {
     return () => window.clearInterval(timer);
   }, [guided]);
   const toggleMusic = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
-    else { audio.pause(); setPlaying(false); }
+    void meditationAudio.toggle();
   };
   const startGuide = () => {
     setPhaseIndex(0); setSeconds(phases[0].seconds); setGuided(true);
-    const audio = audioRef.current;
-    if (audio?.paused) audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    if (!playing) void meditationAudio.play();
   };
   const toggleFullscreen = async () => {
+    if (isFullscreen) {
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch { /* Fall through to the app-sized fullscreen view. */ }
+      }
+      nativeFullscreenRef.current = false;
+      setIsFullscreen(false);
+      return;
+    }
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await pageRef.current?.requestFullscreen();
-    } catch { /* Fullscreen may be unavailable in some embedded environments. */ }
+      await pageRef.current?.requestFullscreen();
+      nativeFullscreenRef.current = true;
+    } catch (error) {
+      // Electron builds without native Fullscreen API support still get a
+      // viewport-filling cloud view with the same audio controls.
+      console.warn('[Meditation] Native fullscreen unavailable; using app fullscreen:', error);
+    }
+    setIsFullscreen(true);
   };
   return (
-    <section ref={pageRef} className="relative isolate flex h-full min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#8cbfe8] text-slate-800">
+    <section ref={pageRef} className={`relative isolate flex h-full min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#8cbfe8] text-slate-800 ${isFullscreen ? 'fixed inset-0 z-[100] h-screen w-screen' : ''}`}>
       <div className="absolute inset-0 z-0" style={{ background: 'linear-gradient(180deg, #3876ba 0%, #8cbfe8 100%)' }}>
         <CloudShader className="h-full w-full" speed={0.55} count={6} cloudColor="#fbf8f2" skyTopColor="#3876ba" skyBottomColor="#8cbfe8" />
       </div>
-      <audio ref={audioRef} src={audioSrc} loop preload="auto" />
-      {!isFullscreen && <div className="absolute inset-x-5 top-20 z-10 text-center">
+      {!isFullscreen && <div className="absolute inset-x-5 top-1/2 z-10 -translate-y-1/2 text-center">
         <h1 className="text-3xl font-medium tracking-tight text-slate-800 sm:text-4xl">Meditation</h1>
       </div>}
       <div className="absolute right-5 top-5 z-30 flex items-center gap-2 rounded-2xl border border-white/40 bg-white/35 p-1.5 shadow-sm backdrop-blur-md">
@@ -75,7 +81,7 @@ export function MeditationPage() {
         {!isFullscreen && !guided && <button type="button" onClick={startGuide} className="rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-950/15 transition hover:bg-emerald-800">Start Guided Meditation</button>}
         <div className="flex h-10 items-center gap-2 px-1.5" title={`Ambient volume ${Math.round(volume * 100)}%`}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-700"><path d="M11 5 6 9H3v6h3l5 4z"/>{volume > 0 && <><path d="M15.5 8.5a5 5 0 0 1 0 7"/>{volume > 0.55 && <path d="M19 5a10 10 0 0 1 0 14"/>}</>}</svg>
-          <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(event) => setVolume(Number(event.target.value))} aria-label="Ambient music volume" className="h-1.5 w-20 cursor-pointer accent-emerald-700" />
+          <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(event) => meditationAudio.setVolume(Number(event.target.value))} aria-label="Ambient music volume" className="h-1.5 w-20 cursor-pointer accent-emerald-700" />
         </div>
         <button onClick={toggleMusic} aria-label={playing ? 'Pause ambient music' : 'Play ambient music'} title={playing ? 'Pause music' : 'Play music'} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/65 text-slate-700 transition hover:bg-white/90">
           {playing ? <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg> : <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>}

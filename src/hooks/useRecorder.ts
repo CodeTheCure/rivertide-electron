@@ -176,7 +176,7 @@ export function useRecorder() {
         return;
       }
 
-      if (window.electronAPI) {
+      if (window.electronAPI && configRef.current.historyEnabled) {
         try {
           const audioBytes = new Uint8Array(audioBuffer);
           // Use Blob + FileReader for safe base64 encoding (no stack overflow on large audio)
@@ -303,20 +303,6 @@ export function useRecorder() {
         };
         addHistoryItem(item);
 
-        // Fire-and-forget: run speech analysis asynchronously
-        if (window.electronAPI && result.processedText) {
-          window.electronAPI.analyzeSpeech({
-            rawText: result.rawText,
-            processedText: result.processedText,
-            durationMs,
-          }).then((analysisResult) => {
-            if (analysisResult.success && analysisResult.data) {
-              useConfigStore.getState().updateHistoryItem(item.id, {
-                analysis: analysisResult.data,
-              });
-            }
-          }).catch(() => {});
-        }
       } else if (result.skipped) {
         if (!isStale) {
           setState((s) => ({ ...s, status: 'idle', error: 'Empty recording' }));

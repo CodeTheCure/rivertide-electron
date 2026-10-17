@@ -410,11 +410,9 @@ export interface AppConfig {
   // Knowledge graph auto-extraction
   knowledgeGraphEnabled: boolean;  // auto-extract knowledge graph facts from dictations
 
-  // Voice analytics
-  voiceAnalyticsEnabled: boolean;  // enable speech analysis and wellness tracking
-
   // Onboarding
   onboardingCompleted: boolean;    // has the user completed first-time onboarding?
+  onboardingDictationEnabled: boolean; // allow dictation during the final onboarding practice step
 
   // Personal dictionary
   personalDictionary: DictionaryEntry[];
@@ -478,8 +476,8 @@ export const DEFAULT_CONFIG: AppConfig = {
 
   autoLearnDictionary: true,
   knowledgeGraphEnabled: true,
-  voiceAnalyticsEnabled: true,
   onboardingCompleted: false,
+  onboardingDictationEnabled: false,
 
   personalDictionary: [],
 

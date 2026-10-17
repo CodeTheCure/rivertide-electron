@@ -15,6 +15,8 @@ import { SettingsModal } from './pages/settings/SettingsLayout';
 import { OverlayPage } from './pages/OverlayPage';
 import { UpdateNotification } from './components/UpdateNotification';
 import { MeditationPage } from './pages/MeditationPage';
+import { MeditationMiniPlayer } from './components/ui/MeditationMiniPlayer';
+import { meditationAudio } from './services/meditationAudio';
 
 function applyTheme(theme: string) {
   const root = document.documentElement;
@@ -35,6 +37,10 @@ export default function App() {
   const loaded = useConfigStore((s) => s.loaded);
   const load = useConfigStore((s) => s.load);
   const { setLocale } = useTranslation();
+  const navigate = (nextPage: PageID) => {
+    if (nextPage === 'meditation') void meditationAudio.play();
+    setPage(nextPage);
+  };
 
   useEffect(() => { load(); }, []);
 
@@ -45,7 +51,7 @@ export default function App() {
       if (p === 'settings') {
         setSettingsOpen(true);
       } else {
-        setPage(p as PageID);
+        navigate(p as PageID);
       }
     });
   }, []);
@@ -96,11 +102,11 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
-      case 'dashboard': return <DashboardPage onNavigate={(p) => { if (p === 'settings') setSettingsOpen(true); else setPage(p as PageID); }} />;
+      case 'dashboard': return <DashboardPage onNavigate={(p) => { if (p === 'settings') setSettingsOpen(true); else navigate(p as PageID); }} />;
       case 'dictation': return <DictationPage />;
       case 'history': return <HistoryPage />;
       case 'dictionary': return <DictionaryPage />;
-      case 'chat': return <ChatPage onOpenSettings={() => setSettingsOpen(true)} />;
+      case 'chat': return <ChatPage />;
       case 'knowledgeGraph': return <KnowledgeGraphPage />;
       case 'guide': return <GroqGuidePage onOpenSettings={() => setSettingsOpen(true)} />;
       case 'meditation': return <MeditationPage />;
@@ -108,12 +114,13 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-white dark:bg-surface-950">
+    <div className="relative h-screen flex flex-col bg-white dark:bg-surface-950">
       <TitleBar />
+      {page !== 'meditation' && <MeditationMiniPlayer />}
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           current={page}
-          onNavigate={setPage}
+          onNavigate={navigate}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         <main className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-surface-900">

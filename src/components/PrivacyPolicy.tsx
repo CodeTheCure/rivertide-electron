@@ -17,40 +17,42 @@ export function PrivacyPolicy({ onClose }: Props) {
           </button>
         )}
       </div>
-      <p className="text-surface-500 text-xs">Last updated: August 2026</p>
+      <p className="text-surface-500 text-xs">Last updated: October 2026</p>
 
       <section>
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">1. What data we collect and why</h3>
         <p>
-          Rivertide processes voice recordings to provide dictation and transcription services. Your audio is sent to an
-          external speech-to-text API and a language model API (such as Groq) for post-processing. These providers
-          process your audio and text solely to produce the transcription result.
+          Rivertide transcribes dictation audio on your device using the local Whisper model. If you enable AI text
+          polishing or use AI chat or AI speech, Rivertide sends the text needed for that feature to the AI provider
+          configured in Settings. Chat requests may also include your saved knowledge graph and recent conversation
+          so the provider can answer with context.
         </p>
       </section>
 
       <section>
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">2. Where data is stored</h3>
         <p>
-          All dictation history, personal dictionary entries, knowledge graph data, and chat history are stored
-          <strong> locally on your device</strong> in the application's data directory. We operate no servers and do not
-          collect or store any user data ourselves. Audio recordings are saved as WAV files on your local storage, not on
-          any remote server.
+          Settings, dictation history, personal dictionary entries, knowledge graph data, chat history, and saved audio
+          are stored <strong>locally on your device</strong> in the application's data directory. Rivertide does not
+          operate a server that stores this app data. When you use an AI provider, the text and context for that request
+          leave your device and are handled by that provider.
         </p>
       </section>
 
       <section>
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">3. Data sent to external APIs</h3>
         <p>
-          When you use dictation, the following data is sent to third-party API providers you have configured:
+          Local Whisper performs speech recognition without sending your recording to an AI provider. If you use optional
+          AI features, the information below is sent to the provider you selected:
         </p>
         <ul className="list-disc pl-5 space-y-1 mt-2 text-surface-600 dark:text-surface-400">
-          <li><strong>Audio recordings</strong> - sent to your configured STT provider for speech recognition</li>
-          <li><strong>Transcribed text</strong> - sent to your configured LLM provider for post-processing (filler removal,
-          punctuation, tone adjustment) and, when chat is used, for generating responses</li>
+          <li><strong>Text polishing</strong> - your transcript and any context used for polishing are sent when LLM post-processing is enabled</li>
+          <li><strong>AI chat</strong> - your message, recent chat history, and saved knowledge graph facts are sent to generate a response</li>
+          <li><strong>AI speech</strong> - the response text is sent to Groq when you choose read-aloud</li>
         </ul>
         <p className="mt-2">
-          These providers may process data in accordance with their own privacy policies. We select providers that do not
-          use customer API data for model training.
+          Providers process requests under their own current privacy terms and data controls. Rivertide cannot control
+          their retention practices. Review your provider's terms before sending sensitive information.
         </p>
       </section>
 
@@ -58,10 +60,9 @@ export function PrivacyPolicy({ onClose }: Props) {
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">4. What we do NOT collect</h3>
         <ul className="list-disc pl-5 space-y-1 mt-2 text-surface-600 dark:text-surface-400">
           <li>We do not collect usage analytics or telemetry</li>
-          <li>We do not track your behavior across apps</li>
           <li>We do not sell or share your data with advertisers</li>
-          <li>We do not use your data to train any AI models</li>
-          <li>We do not operate cloud servers that store your information</li>
+          <li>Rivertide does not use your data to train AI models</li>
+          <li>We do not operate a cloud account or server that stores your app history</li>
         </ul>
       </section>
 

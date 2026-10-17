@@ -233,7 +233,7 @@
       "auto": "Auto (System)"
   },
     "privacy": {
-      "privacyDesc": "Rivertide stores all dictation history locally on your device. Audio is processed via API calls but is never stored by the service providers. We do not use your data to train any models.",
+      "privacyDesc": "Rivertide stores your settings and saved history on this device. Whisper transcribes audio locally. AI features send relevant text and context to your selected provider, whose privacy and retention terms apply.",
       "saveHistory": "Save dictation history",
       "saveHistoryDesc": "When enabled, all transcriptions are saved locally for review",
       "retention": "History Retention",
@@ -266,9 +266,7 @@
       "knowledgeGraphDesc": "After each dictation, extract personal facts and add them to your knowledge for personalized AI chat responses",
       "knowledgeGraphPrivacy": "Fully private. All data is saved locally on your machine.",
       "muteSystemAudio": "Silence other audio while recording",
-      "muteSystemAudioDesc": "Off by default. When enabled, Rivertide temporarily mutes system audio during recording and restores its previous level when recording ends.",
-      "voiceAnalytics": "Voice Analytics",
-      "voiceAnalyticsDesc": "Analyze speech patterns, fluency, and cognitive wellness metrics from your dictations"
+      "muteSystemAudioDesc": "Off by default. When enabled, Rivertide temporarily mutes system audio during recording and restores its previous level when recording ends."
   }
 },
   "context": {

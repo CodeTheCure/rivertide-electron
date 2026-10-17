@@ -22,7 +22,7 @@ export function setupIPC() {
   ipcMain.handle('config:get', (_e, key: string) => state.configStore!.get(key as any));
   ipcMain.handle('config:set', (event, key: string, val: any) => {
     state.configStore!.set(key as any, val);
-    if (key === 'onboardingCompleted') {
+    if (key === 'onboardingCompleted' || key === 'onboardingDictationEnabled' || key === 'localWhisperModelDownloaded') {
       if (val) {
         restartFnMonitor(toggleRecording, registerShortcuts);
       }
@@ -72,6 +72,7 @@ export function setupIPC() {
       });
       // Update config to mark model as downloaded
       state.configStore!.set('localWhisperModelDownloaded' as any, true);
+      registerShortcuts();
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e.message || String(e) };
@@ -133,6 +134,11 @@ export function setupIPC() {
   ipcMain.handle('shortcuts:reregister', () => {
     restartFnMonitor(toggleRecording, registerShortcuts);
     registerShortcuts();
+    return true;
+  });
+
+  ipcMain.handle('shortcuts:toggle-dictation', () => {
+    toggleRecording();
     return true;
   });
 
@@ -312,21 +318,8 @@ export function setupIPC() {
     processedText: string;
     durationMs: number;
   }) => {
-    try {
-      const cfg = state.configStore!.getAll();
-      if (!cfg.llmPostProcessing) {
-        return { success: true, data: null };
-      }
-      const analysis = await state.llmService!.analyzeSpeech(
-        params.rawText,
-        params.processedText,
-        params.durationMs,
-        cfg,
-      );
-      return { success: true, data: analysis };
-    } catch (e) {
-      return { success: false, error: errMsg(e) };
-    }
+    // Speech analytics has been removed from the user-facing app.
+    return { success: true, data: null };
   });
 
   // ─── Chat ──────────────────────────────────────────────────────────────
@@ -348,28 +341,6 @@ export function setupIPC() {
         kg,
       );
       return { success: true, response };
-    } catch (e) {
-      return { success: false, error: errMsg(e) };
-    }
-  });
-
-  ipcMain.handle('speech:groq:synthesize', async (_e, text: string) => {
-    try {
-      const cfg = state.configStore!.getAll();
-      const key = cfg.llmProviders?.groq?.apiKey || cfg.groqApiKey || '';
-      if (!key.trim()) return { success: false, error: 'No API key set in settings, please set at least one in the settings now.' };
-      if (!text?.trim()) return { success: false, error: 'There is no text to read aloud.' };
-      const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'canopylabs/orpheus-v1-english', voice: 'hannah', input: text.slice(0, 200), response_format: 'wav' }),
-      });
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(`Groq speech request failed (${response.status}): ${detail.slice(0, 300)}`);
-      }
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return { success: true, audio: bytes.buffer };
     } catch (e) {
       return { success: false, error: errMsg(e) };
     }

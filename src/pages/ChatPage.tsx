@@ -8,19 +8,6 @@ import ctcLogo from '../assets/codethecure-logo.png';
 import { useConfigStore } from '../stores/configStore';
 import { LLM_PROVIDER_MAP } from '../types/config';
 
-function speechChunks(text: string) {
-  const chunks: string[] = [];
-  let rest = text.replace(/\s+/g, ' ').trim();
-  while (rest.length > 200) {
-    let cut = rest.lastIndexOf(' ', 200);
-    if (cut < 100) cut = 200;
-    chunks.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) chunks.push(rest);
-  return chunks;
-}
-
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -51,7 +38,7 @@ async function recordedAudioToWav(blob: Blob): Promise<ArrayBuffer> {
   }
 }
 
-export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
+export function ChatPage() {
   const { t } = useTranslation();
   const orbStrings = useMemo(() => ({
     placeholder: t('chat.orb.placeholder'),
@@ -96,10 +83,7 @@ export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const [ttsActiveMessageId, setTtsActiveMessageId] = useState<string | null>(null);
   const [ttsPaused, setTtsPaused] = useState(false);
   const ttsPausedRef = useRef(false);
-  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
-  const currentAudioUrlRef = useRef<string | null>(null);
   const speechRunRef = useRef(0);
-  const groqKeyMissing = !(llmConfig.llmProviders?.groq?.apiKey || llmConfig.groqApiKey || '').trim();
   const activeProviderId = llmConfig.activeLlmProvider || 'groq';
   const activeProviderName = activeProviderId === 'groq' ? 'GROQ' : activeProviderId === 'gemini' ? 'Gemini' : activeProviderId === 'anthropic' ? 'Claude' : (LLM_PROVIDER_MAP[activeProviderId]?.name || activeProviderId || 'AI');
   const activeChat = sessions.find((session) => session.id === activeId);
@@ -139,50 +123,42 @@ export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [history, submitting, chatMode]);
 
-  const speak = useCallback(async (text: string, messageId?: string) => {
-    const api = window.electronAPI;
-    if (!api?.synthesizeGroqSpeech || !text.trim()) return;
+  const speak = useCallback((text: string, messageId?: string) => {
+    if (!text.trim()) return;
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      if (messageId) setTtsErrors((current) => ({ ...current, [messageId]: 'System speech is not available on this device.' }));
+      return;
+    }
     const run = ++speechRunRef.current;
-    currentAudioRef.current?.pause();
-    currentAudioRef.current = null;
-    if (currentAudioUrlRef.current) URL.revokeObjectURL(currentAudioUrlRef.current);
-    currentAudioUrlRef.current = null;
+    window.speechSynthesis.cancel();
     ttsPausedRef.current = false;
     setTtsPaused(false);
     setTtsActiveMessageId(messageId || '__voice__');
     if (messageId) setTtsErrors((current) => ({ ...current, [messageId]: '' }));
     setVoicePhase('speaking');
-    try {
-      const generatedParts = await Promise.all(speechChunks(text).map((chunk) => api.synthesizeGroqSpeech(chunk)));
-      for (const result of generatedParts) {
-        if (run !== speechRunRef.current) return;
-        if (!result.success || !result.audio) throw new Error(result.error || 'Groq could not create speech audio.');
-        const url = URL.createObjectURL(new Blob([result.audio], { type: 'audio/wav' }));
-        currentAudioUrlRef.current = url;
-        const audio = new Audio(url);
-        currentAudioRef.current = audio;
-        await new Promise<void>((resolve, reject) => {
-          audio.onended = () => resolve();
-          audio.onpause = () => { if (run !== speechRunRef.current) resolve(); };
-          audio.onerror = () => reject(new Error('Could not play the generated speech audio.'));
-          if (!ttsPausedRef.current) audio.play().catch(reject);
-        });
-        URL.revokeObjectURL(url);
-        currentAudioUrlRef.current = null;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onend = () => {
+      if (run !== speechRunRef.current) return;
+      setVoicePhase('idle');
+      setTtsActiveMessageId(null);
+      ttsPausedRef.current = false;
+      setTtsPaused(false);
+    };
+    utterance.onerror = (event) => {
+      if (run !== speechRunRef.current) return;
+      if (event.error !== 'canceled' && event.error !== 'interrupted' && messageId) {
+        const noVoices = event.error === 'voice-unavailable';
+        setTtsErrors((current) => ({
+          ...current,
+          [messageId]: noVoices ? 'No system speech voice is available on this device.' : 'System speech could not read this response.'
+        }));
       }
-      if (run === speechRunRef.current) { setVoicePhase('idle'); setTtsActiveMessageId(null); }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Text-to-speech failed.';
-      if (messageId) setTtsErrors((current) => ({ ...current, [messageId]: message }));
-      if (run === speechRunRef.current) {
-        setVoicePhase('idle');
-        currentAudioRef.current?.pause();
-        currentAudioRef.current = null;
-        if (currentAudioUrlRef.current) URL.revokeObjectURL(currentAudioUrlRef.current);
-        currentAudioUrlRef.current = null;
-        setTtsActiveMessageId(null);
-      }
-    }
+      setVoicePhase('idle');
+      setTtsActiveMessageId(null);
+      ttsPausedRef.current = false;
+      setTtsPaused(false);
+    };
+    window.speechSynthesis.speak(utterance);
   }, []);
 
   const toggleResponseSpeech = (text: string, messageId: string) => {
@@ -193,8 +169,8 @@ export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
     const nextPaused = !ttsPausedRef.current;
     ttsPausedRef.current = nextPaused;
     setTtsPaused(nextPaused);
-    if (nextPaused) currentAudioRef.current?.pause();
-    else currentAudioRef.current?.play().catch(() => setTtsErrors((current) => ({ ...current, [messageId]: 'Could not resume speech playback.' })));
+    if (nextPaused) window.speechSynthesis.pause();
+    else window.speechSynthesis.resume();
   };
 
   const handleSubmit = useCallback(async (text: string): Promise<string> => {
@@ -344,9 +320,7 @@ export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
     if (mediaRef.current?.state === 'recording') mediaRef.current.stop();
     streamRef.current?.getTracks().forEach((track) => track.stop());
     speechRunRef.current += 1;
-    currentAudioRef.current?.pause();
-    if (currentAudioUrlRef.current) URL.revokeObjectURL(currentAudioUrlRef.current);
-    currentAudioUrlRef.current = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }, []);
 
   const microphoneButton = (
@@ -426,9 +400,8 @@ export function ChatPage({ onOpenSettings }: { onOpenSettings?: () => void }) {
                         </div>
                         <span className="ml-auto text-[11px]">{message.elapsedMs == null ? '' : message.elapsedMs >= 60_000 ? `${Math.round(message.elapsedMs / 60_000)} min` : `${(message.elapsedMs / 1000).toFixed(1)} s`}</span>
                       </div>
-                      {(ttsErrors[message.id] || groqKeyMissing) && <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                        <span>{ttsErrors[message.id] || 'No API key set in settings, please set at least one in the settings now.'}</span>
-                        {groqKeyMissing && <button type="button" onClick={onOpenSettings} className="font-semibold underline underline-offset-2">Open Settings</button>}
+                      {ttsErrors[message.id] && <div role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                        <span>{ttsErrors[message.id]}</span>
                       </div>}
                     </div>
                   )}

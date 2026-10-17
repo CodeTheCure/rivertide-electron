@@ -68,12 +68,6 @@ export function AdvancedSettings() {
         description={t('settings.advanced.muteSystemAudioDesc')}
       />
 
-      <Toggle
-        checked={config.voiceAnalyticsEnabled}
-        onChange={(v) => set('voiceAnalyticsEnabled', v)}
-        label={t('settings.advanced.voiceAnalytics')}
-        description={t('settings.advanced.voiceAnalyticsDesc')}
-      />
     </div>
   );
 }

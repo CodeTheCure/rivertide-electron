@@ -17,7 +17,7 @@ export function TermsOfService({ onClose }: Props) {
           </button>
         )}
       </div>
-      <p className="text-surface-500 text-xs">Last updated: August 2026</p>
+      <p className="text-surface-500 text-xs">Last updated: October 2026</p>
 
       <section>
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">1. Acceptance of Terms</h3>
@@ -32,10 +32,11 @@ export function TermsOfService({ onClose }: Props) {
           Rivertide is a voice dictation and AI assistant desktop application that:
         </p>
         <ul className="list-disc pl-5 space-y-1 mt-2 text-surface-600 dark:text-surface-400">
-          <li>Converts speech to text using a local Whisper model (offline) or third-party API providers</li>
-          <li>Processes and polishes transcribed text using language models</li>
+          <li>Converts speech to text on your device using a local Whisper model</li>
+          <li>Can send transcript text to your selected language model for optional polishing</li>
+          <li>Can generate optional speech-pattern insights from transcripts; these are not medical assessments</li>
           <li>Provides a knowledge graph for personal information storage</li>
-          <li>Offers an AI chat interface that may access your knowledge graph</li>
+          <li>Offers AI chat and read-aloud features through third-party providers; chat may include relevant knowledge graph facts</li>
         </ul>
       </section>
 
@@ -44,7 +45,7 @@ export function TermsOfService({ onClose }: Props) {
         <ul className="list-disc pl-5 space-y-1 mt-2 text-surface-600 dark:text-surface-400">
           <li>You are responsible for providing your own API keys for third-party services (if used)</li>
           <li>You must comply with the terms of service of any API providers you configure</li>
-          <li>You should not dictate sensitive information you are not comfortable sharing with API providers</li>
+          <li>Review what each AI feature sends before using it with sensitive information</li>
           <li>You are responsible for maintaining the confidentiality of your API keys</li>
         </ul>
       </section>
@@ -52,8 +53,9 @@ export function TermsOfService({ onClose }: Props) {
       <section>
         <h3 className="font-medium text-surface-800 dark:text-surface-200 mt-4 mb-1">4. Third-Party Services</h3>
         <p>
-          Rivertide acts as a client to third-party API services. Your use of these services is subject to their
-          respective terms.
+          AI features send requests directly to the provider configured in Settings. The provider's current terms,
+          privacy policy, and data controls apply to those requests. Rivertide does not control how a provider processes
+          or retains them.
         </p>
       </section>
 

@@ -55,8 +55,9 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
 
   useEffect(() => {
     if (!window.electronAPI) return;
-    window.electronAPI.whisperIsDownloaded().then((dl) => {
+    Promise.all([window.electronAPI.whisperIsDownloaded(), window.electronAPI.whisperIsBinaryAvailable()]).then(([dl, binary]) => {
       if (dl) setDlStatus('done');
+      set('localWhisperModelDownloaded', dl && binary);
     });
     window.electronAPI.whisperModelSize().then(setModelSize);
     checkBinary();
@@ -77,6 +78,7 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
     const r = await window.electronAPI.whisperStartDownload();
     if (r.success) {
       setDlStatus('done');
+      set('localWhisperModelDownloaded', true);
       const size = await window.electronAPI.whisperModelSize();
       setModelSize(size);
       checkBinary();

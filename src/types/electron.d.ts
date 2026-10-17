@@ -67,6 +67,7 @@ export interface ElectronAPI {
 
   // ─── Shortcuts ─────────────────────────────────────
   reregisterShortcuts: () => Promise<boolean>;
+  toggleDictationShortcut: () => Promise<boolean>;
   suspendShortcuts: () => Promise<boolean>;
   resumeShortcuts: () => Promise<boolean>;
 
@@ -139,7 +140,6 @@ export interface ElectronAPI {
 
   // ─── Chat ────────────────────────────────────────────
   sendChatMessage: (message: string, history: Array<{ role: string; content: string }>) => Promise<{ success: boolean; response?: string; error?: string }>;
-  synthesizeGroqSpeech: (text: string) => Promise<{ success: boolean; audio?: ArrayBuffer; error?: string }>;
   saveChatMessages: (messages: ChatMessage[]) => Promise<{ success: boolean; error?: string }>;
   loadChatMessages: () => Promise<ChatMessage[]>;
 

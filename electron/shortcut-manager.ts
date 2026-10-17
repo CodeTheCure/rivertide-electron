@@ -13,9 +13,19 @@ const DEBOUNCE_MS = 300;
 export function registerShortcuts() {
   globalShortcut.unregisterAll();
 
-  // Onboarding collects the user's shortcut preferences. Keep all recording
-  // entry points disabled until that setup is complete.
-  if (!state.configStore?.get('onboardingCompleted')) {
+  // Keep recording disabled through setup, then allow practice on the final
+  // onboarding page once the local Whisper model is ready.
+  const dictationAllowed = state.configStore?.get('onboardingCompleted') || state.configStore?.get('onboardingDictationEnabled');
+  if (!dictationAllowed || !state.configStore?.get('localWhisperModelDownloaded')) {
+    stopFnMonitor();
+    updateTrayMenu(toggleRecording);
+    return;
+  }
+
+  // During the email demo, handle the shortcut in the focused onboarding
+  // window. This avoids platform global-shortcut conflicts while keeping the
+  // same key available for the rest of the app after onboarding.
+  if (!state.configStore?.get('onboardingCompleted') && state.configStore?.get('onboardingDictationEnabled')) {
     stopFnMonitor();
     updateTrayMenu(toggleRecording);
     return;
@@ -42,8 +52,9 @@ export function registerShortcuts() {
 }
 
 export function toggleRecording() {
-  if (!state.configStore?.get('onboardingCompleted')) {
-    console.log('[Toggle] onboarding incomplete, ignoring');
+  const dictationAllowed = state.configStore?.get('onboardingCompleted') || state.configStore?.get('onboardingDictationEnabled');
+  if (!dictationAllowed || !state.configStore?.get('localWhisperModelDownloaded')) {
+    console.log('[Toggle] onboarding or local speech setup incomplete, ignoring');
     return;
   }
 
