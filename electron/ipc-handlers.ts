@@ -18,6 +18,12 @@ let pipelineStartedAt = 0;
 const PIPELINE_TIMEOUT_MS = 60_000;
 
 export function setupIPC() {
+  ipcMain.on('command:message', (_event, message: { id: string; role: 'user' | 'assistant'; content: string; timestamp: number }) => {
+    if (state.mainWindow && !state.mainWindow.isDestroyed()) {
+      state.mainWindow.webContents.send('command:message', message);
+    }
+  });
+
   // ─── Config ──────────────────────────────────────────────────────────────
   ipcMain.handle('config:get', (_e, key: string) => state.configStore!.get(key as any));
   ipcMain.handle('config:set', (event, key: string, val: any) => {
@@ -115,7 +121,8 @@ export function setupIPC() {
   });
 
   ipcMain.handle('media:delete', (_e, filePath: string) => {
-    try { assertMediaPath(filePath); if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch {}
+    assertMediaPath(filePath);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     return true;
   });
 
@@ -318,8 +325,19 @@ export function setupIPC() {
     processedText: string;
     durationMs: number;
   }) => {
-    // Speech analytics has been removed from the user-facing app.
-    return { success: true, data: null };
+    try {
+      const config = state.configStore!.getAll();
+      const data = await state.llmService!.analyzeSpeech(
+        params.rawText,
+        params.processedText,
+        params.durationMs,
+        config,
+      );
+      return { success: true, data };
+    } catch (e) {
+      console.error('[SpeechAnalysis] IPC analysis failed:', errMsg(e));
+      return { success: false, error: errMsg(e) };
+    }
   });
 
   // ─── Chat ──────────────────────────────────────────────────────────────

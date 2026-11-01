@@ -3,6 +3,7 @@ import { AudioRecorder } from '../services/audioRecorder';
 import { runPipeline } from '../services/pipeline';
 import { useConfigStore } from '../stores/configStore';
 import { HistoryItem } from '../types/config';
+import { analyzeAudioDynamics } from '../utils/audioDynamics';
 import { countWords } from '../utils/wordCount';
 import { errMsg } from '../utils/errMsg';
 
@@ -56,6 +57,7 @@ export interface RecorderState {
 export function useRecorder() {
   const config = useConfigStore((s) => s.config);
   const addHistoryItem = useConfigStore((s) => s.addHistoryItem);
+  const updateHistoryItem = useConfigStore((s) => s.updateHistoryItem);
   const configRef = useRef(config);
   configRef.current = config;
 
@@ -297,11 +299,28 @@ export function useRecorder() {
           durationMs,
           wordCount,
           audioPath,
+          audioDynamics: analyzeAudioDynamics(audioBuffer) ?? undefined,
           sourceApp: context.appName,
           windowTitle: context.windowTitle,
           context: buildContext(true),
         };
         addHistoryItem(item);
+        if (window.electronAPI?.analyzeSpeech && configRef.current.historyEnabled) {
+          void window.electronAPI.analyzeSpeech({
+            rawText: item.rawText,
+            processedText: item.processedText,
+            durationMs: item.durationMs,
+          }).then((analysisResult) => {
+            if (!analysisResult.success) {
+              console.error('[Recorder] speech analysis failed:', analysisResult.error);
+              return;
+            }
+            if (!analysisResult.data) return;
+            updateHistoryItem(item.id, { analysis: analysisResult.data });
+          }).catch((error) => {
+            console.error('[Recorder] speech analysis request failed:', error);
+          });
+        }
 
       } else if (result.skipped) {
         if (!isStale) {
@@ -360,7 +379,7 @@ export function useRecorder() {
       };
       addHistoryItem(errorItem);
     }
-  }, [addHistoryItem]);
+  }, [addHistoryItem, updateHistoryItem]);
 
   stopRecordingRef.current = stopRecording;
 

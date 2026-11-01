@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, useCallback, memo } from 'react';
 import { useRecorder } from '../hooks/useRecorder';
 import { useTranslation } from '../i18n';
+import { recordedAudioToWav } from '../utils/audio';
+import type { ChatMessage } from '../types/config';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -86,6 +88,13 @@ function useTypewriter(source: string, active: boolean) {
   return display;
 }
 
+function resolveIntent(prompt: string): 'analysis' | 'chat' | 'dictation' {
+  const lower = prompt.toLowerCase();
+  if (lower.includes('analyze') || lower.includes('analytics') || lower.includes('trend')) return 'analysis';
+  if (lower.includes('chat') || lower.includes('talk to me')) return 'chat';
+  return 'dictation';
+}
+
 // ─── OverlayPage ─────────────────────────────────────────────────────────────
 
 export function OverlayPage() {
@@ -93,7 +102,13 @@ export function OverlayPage() {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [flashDone, setFlashDone] = useState(false);
+  const [commandStatus, setCommandStatus] = useState<'idle' | 'listening' | 'processing' | 'speaking' | 'error'>('idle');
+  const [commandMessage, setCommandMessage] = useState('');
   const maxWidthRef = useRef(PILL_MIN_W);
+  const commandStatusRef = useRef(commandStatus);
+  const commandRecorderRef = useRef<MediaRecorder | null>(null);
+  const commandStreamRef = useRef<MediaStream | null>(null);
+  const commandRunRef = useRef(0);
   const setWidth = useSmoothResize();
 
   const isRecording = rec.status === 'recording';
@@ -111,6 +126,164 @@ export function OverlayPage() {
     if (!window.electronAPI) return;
     return window.electronAPI.onToggleRecording(() => rec.toggleRecording());
   }, [rec.toggleRecording]);
+
+  const updateCommandStatus = useCallback((status: typeof commandStatus) => {
+    commandStatusRef.current = status;
+    setCommandStatus(status);
+  }, []);
+
+  const finishCommand = useCallback((delay = 1200, run = commandRunRef.current) => {
+    window.setTimeout(() => {
+      if (run !== commandRunRef.current) return;
+      updateCommandStatus('idle');
+      setCommandMessage('');
+      window.electronAPI?.hideOverlay();
+    }, delay);
+  }, [updateCommandStatus]);
+
+  const startCommandCapture = useCallback(async () => {
+    if (commandStatusRef.current !== 'idle' && commandStatusRef.current !== 'error') return;
+    const run = ++commandRunRef.current;
+    setCommandMessage('');
+    updateCommandStatus('processing');
+    try {
+      const api = window.electronAPI;
+      if (!api) throw new Error(t('command.desktopOnly'));
+      const permission = await api.checkMicPermission();
+      if (permission === 'denied' || permission === 'restricted') {
+        throw new Error(t('command.microphonePermission'));
+      }
+      if (permission === 'not-determined' && !(await api.requestMicPermission())) {
+        throw new Error(t('command.microphonePermission'));
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (run !== commandRunRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const recorder = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      commandStreamRef.current = stream;
+      commandRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        commandStreamRef.current = null;
+        commandRecorderRef.current = null;
+        setCommandMessage(t('command.microphoneError'));
+        updateCommandStatus('error');
+        finishCommand(3500, run);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        commandStreamRef.current = null;
+        commandRecorderRef.current = null;
+        if (run !== commandRunRef.current) return;
+        updateCommandStatus('processing');
+        try {
+          const audio = await recordedAudioToWav(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+          const transcription = await api.transcribe(audio);
+          if (!transcription.success || !transcription.text?.trim()) {
+            throw new Error(transcription.error || t('command.noSpeech'));
+          }
+
+          const prompt = transcription.text.trim();
+          const userMessage: ChatMessage = {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            role: 'user',
+            content: prompt,
+            timestamp: Date.now(),
+          };
+          api.sendCommandMessage(userMessage);
+
+          const config = await api.getAllConfig();
+          const analyses = (config.history || []).flatMap((item) => item.analysis ? [item.analysis] : []);
+          const analyticsContext = analyses.length
+            ? [
+                'Personal speech analytics (heuristic tracking only; not a medical assessment):',
+                `Samples: ${analyses.length}. Average score: ${(analyses.reduce((sum, item) => sum + item.overallScore, 0) / analyses.length).toFixed(1)}.`,
+                `Average speaking rate: ${(analyses.reduce((sum, item) => sum + item.details.speakingWpm, 0) / analyses.length).toFixed(1)} words per minute.`,
+                `Average fluency: ${(analyses.reduce((sum, item) => sum + item.fluency, 0) / analyses.length).toFixed(1)}; lexical diversity: ${(analyses.reduce((sum, item) => sum + item.lexicalDiversity, 0) / analyses.length).toFixed(1)}; syntax: ${(analyses.reduce((sum, item) => sum + item.syntacticComplexity, 0) / analyses.length).toFixed(1)}; coherence: ${(analyses.reduce((sum, item) => sum + item.coherence, 0) / analyses.length).toFixed(1)}; clarity: ${(analyses.reduce((sum, item) => sum + item.clarity, 0) / analyses.length).toFixed(1)}.`,
+              ].join('\n')
+            : '';
+          const message = resolveIntent(prompt) === 'analysis' && analyticsContext
+            ? `${prompt}\n\n${analyticsContext}`
+            : prompt;
+          const response = await api.sendChatMessage(message, []);
+          if (!response.success || !response.response?.trim()) {
+            throw new Error(response.error || t('command.noResponse'));
+          }
+
+          api.sendCommandMessage({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            role: 'assistant',
+            content: response.response,
+            timestamp: Date.now(),
+          });
+          setCommandMessage(t('command.speaking'));
+          updateCommandStatus('speaking');
+          const utterance = new SpeechSynthesisUtterance(response.response);
+          utterance.onend = () => {
+            if (run === commandRunRef.current) finishCommand(1200, run);
+          };
+          utterance.onerror = (event) => {
+            if (run !== commandRunRef.current) return;
+            console.error('[Overlay] command speech synthesis failed:', event.error);
+            setCommandMessage(t('command.ttsFailed'));
+            updateCommandStatus('error');
+            finishCommand(2500, run);
+          };
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(utterance);
+        } catch (error) {
+          if (run !== commandRunRef.current) return;
+          const message = error instanceof Error ? error.message : String(error);
+          console.error('[Overlay] voice command failed:', message);
+          setCommandMessage(message);
+          updateCommandStatus('error');
+          finishCommand(3500, run);
+        }
+      };
+      recorder.start();
+      updateCommandStatus('listening');
+      setCommandMessage(t('command.listening'));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[Overlay] microphone access failed:', message);
+      setCommandMessage(message || t('command.microphoneError'));
+      updateCommandStatus('error');
+      finishCommand(3500, run);
+    }
+  }, [finishCommand, t, updateCommandStatus]);
+
+  const toggleCommandCapture = useCallback(() => {
+    if (commandStatusRef.current === 'listening') {
+      updateCommandStatus('processing');
+      commandRecorderRef.current?.stop();
+      return;
+    }
+    if (commandStatusRef.current === 'idle' || commandStatusRef.current === 'error') {
+      void startCommandCapture();
+    }
+  }, [startCommandCapture, updateCommandStatus]);
+
+  useEffect(() => {
+    if (!window.electronAPI?.onCommandToggle) return;
+    return window.electronAPI.onCommandToggle(toggleCommandCapture);
+  }, [toggleCommandCapture]);
+
+  useEffect(() => () => {
+    commandRunRef.current++;
+    window.speechSynthesis?.cancel();
+    if (commandRecorderRef.current && commandRecorderRef.current.state !== 'inactive') {
+      commandRecorderRef.current.onstop = null;
+      commandRecorderRef.current.stop();
+    }
+    commandStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   useEffect(() => {
     if (rec.status === 'recording') {
@@ -135,6 +308,11 @@ export function OverlayPage() {
 
   // ── Resize overlay ──
   useEffect(() => {
+    if (commandStatus !== 'idle') {
+      maxWidthRef.current = 240;
+      setWidth(240);
+      return;
+    }
     if (!isRecording || !hasText) {
       maxWidthRef.current = PILL_MIN_W;
       setWidth(PILL_MIN_W);
@@ -147,18 +325,37 @@ export function OverlayPage() {
     const w = Math.max(maxWidthRef.current, desired);
     maxWidthRef.current = w;
     setWidth(w);
-  }, [isRecording, hasText, displayText, setWidth]);
+  }, [commandStatus, isRecording, hasText, displayText, setWidth]);
 
   const showFallback = rec.status === 'idle' && rec.processedText && rec.outputFailed;
   useEffect(() => {
     if (showFallback) window.electronAPI?.resizeOverlay(320, 100);
   }, [showFallback]);
 
+  const cancelCommand = useCallback(() => {
+    commandRunRef.current++;
+    window.speechSynthesis?.cancel();
+    if (commandRecorderRef.current && commandRecorderRef.current.state !== 'inactive') {
+      commandRecorderRef.current.onstop = null;
+      commandRecorderRef.current.stop();
+    }
+    commandRecorderRef.current = null;
+    commandStreamRef.current?.getTracks().forEach((track) => track.stop());
+    commandStreamRef.current = null;
+    updateCommandStatus('idle');
+    setCommandMessage('');
+    window.electronAPI?.hideOverlay();
+  }, [updateCommandStatus]);
+
   // ── Handlers ──
   const handleCancel = useCallback(() => {
+    if (commandStatusRef.current !== 'idle') {
+      cancelCommand();
+      return;
+    }
     rec.cancelRecording();
     window.electronAPI?.hideOverlay();
-  }, [rec.cancelRecording]);
+  }, [cancelCommand, rec.cancelRecording]);
 
   const handleStop = useCallback(() => {
     if (rec.status === 'recording') rec.stopRecording();
@@ -188,7 +385,36 @@ export function OverlayPage() {
         @keyframes done-flash { 0% { border-color: rgba(74,222,128,0.6); } 100% { border-color: rgba(255,255,255,0.18); } }
       `}</style>
 
-      {showFallback ? (
+      {commandStatus === 'processing' ? (
+        <PillShell commandMode>
+          <ProcessingView phase="llm" />
+        </PillShell>
+      ) : commandStatus !== 'idle' ? (
+        <PillShell commandMode>
+          <PillButton onClick={cancelCommand} bg="rgba(249,115,22,0.28)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </PillButton>
+          <div className="flex-1 flex items-center justify-center gap-2 min-w-0 overflow-hidden">
+            {commandStatus === 'listening' && <WaveformBars level={0.45} />}
+            <span className={`truncate text-[10px] ${commandStatus === 'error' ? 'text-red-300' : 'text-white/90'}`}>
+              {commandMessage}
+            </span>
+          </div>
+          {commandStatus === 'listening' ? (
+            <button
+              onClick={toggleCommandCapture}
+              className="flex-shrink-0 w-[30px] h-[30px] rounded-full flex items-center justify-center active:opacity-60"
+              style={{ background: '#f97316' }}
+              aria-label={t('command.stopVoice')}
+              title={t('command.stopVoice')}
+            >
+              <div className="w-[10px] h-[10px] rounded-sm bg-white" />
+            </button>
+          ) : <div className="flex-shrink-0 w-[30px] h-[30px]" />}
+        </PillShell>
+      ) : showFallback ? (
         <FallbackView text={rec.processedText!} copied={copied} onCopy={handleCopy} onDismiss={handleDismiss} t={t} />
       ) : isProcessing ? (
         /* Processing: clean pill, no buttons, just text + progress bar */
@@ -238,14 +464,15 @@ export function OverlayPage() {
 
 // ─── Pill Shell ──────────────────────────────────────────────────────────────
 
-function PillShell({ children, flash }: { children: React.ReactNode; flash?: boolean }) {
+function PillShell({ children, flash, commandMode = false }: { children: React.ReactNode; flash?: boolean; commandMode?: boolean }) {
   return (
     <div
       className="w-full h-full flex items-center gap-[5px] px-[5px] overflow-hidden"
       style={{
         background: '#000',
-        border: '1.5px solid rgba(255,255,255,0.18)',
+        border: `1.5px solid ${commandMode ? 'rgba(249,115,22,0.95)' : 'rgba(255,255,255,0.18)'}`,
         borderRadius: '9999px',
+        ...(commandMode ? { boxShadow: '0 0 18px rgba(249,115,22,0.55)' } : {}),
         ...(flash ? { animation: 'done-flash 0.5s ease-out' } : {}),
       }}
     >

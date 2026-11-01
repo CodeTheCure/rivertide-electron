@@ -3,7 +3,7 @@
  * All persistent settings flow through this type system.
  */
 
-// ─── Constants ──────────────────────────────────────────────────────────────
+// === Constants
 
 /** Groq API endpoint (legacy single-provider path) */
 export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
@@ -11,7 +11,7 @@ export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 /** Groq model to use for LLM post-processing */
 export const GROQ_MODEL = 'openai/gpt-oss-20b';
 
-// ─── LLM Providers (bring your own) ──────────────────────────────────────────
+// === LLM Providers (bring your own)
 
 /**
  * Request shape the provider speaks.
@@ -192,7 +192,7 @@ export const WHISPER_MODEL_URL =
   'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin';
 export const WHISPER_MODEL_SIZE_MB = 465; // approximate, for progress display
 
-// ─── Tone Rules ─────────────────────────────────────────────────────────────
+// === Tone Rules
 
 export type TonePreset = 'professional' | 'casual' | 'technical' | 'friendly' | 'custom';
 
@@ -202,7 +202,7 @@ export interface ToneRule {
   customPrompt?: string;    // only used when tone === 'custom'
 }
 
-// ─── History ────────────────────────────────────────────────────────────────
+// === History
 
 export type HistoryRetention = 'forever' | '30d' | '7d' | '24h' | '1h';
 
@@ -217,9 +217,9 @@ export interface HistoryContext {
   selectedText?: string;       // AXSelectedText
   fieldText?: string;          // AXValue — full content of focused input field
   fieldRole?: string;          // AXRole — TextField, TextArea, WebArea, etc.
-  fieldRoleDescription?: string; // AXRoleDescription — "text field", "search field", "text area"
+  fieldRoleDescription?: string; // AXRoleDescription — \"text field\", \"search field\", \"text area\"
   fieldLabel?: string;           // AXDescription or AXTitle — field's accessible label
-  fieldPlaceholder?: string;     // AXPlaceholderValue — "Type a message...", "Search..."
+  fieldPlaceholder?: string;     // AXPlaceholderValue — \"Type a message...\", \"Search...\"
   cursorPosition?: number;       // cursor position (from AXSelectedTextRange when length=0)
   selectionRange?: { location: number; length: number }; // AXSelectedTextRange
   numberOfCharacters?: number;   // AXNumberOfCharacters — total chars in field
@@ -251,7 +251,7 @@ export interface HistoryContext {
   llmDurationMs?: number;      // how long LLM post-processing took
 }
 
-// ─── Speech Analysis ──────────────────────────────────────────────────────────
+// === Speech Analysis
 
 /**
  * Cognitive wellness analytics derived from dictation text.
@@ -296,10 +296,19 @@ export interface SpeechAnalysis {
   analyzedAt: number;
 
   /**
-   * Fixed sentinel – always "NOT_A_DIAGNOSIS".
+   * Fixed sentinel – always \"NOT_A_DIAGNOSIS\".
    * Present on every analysis object as a runtime reminder.
    */
   disclaimer: 'NOT_A_DIAGNOSIS';
+}
+
+export interface AudioDynamics {
+  /** Percentage of 20 ms audio frames above the activity threshold. */
+  speechActivityPercent: number;
+  /** Count of pauses of at least 300 ms between active speech frames. */
+  pauseCount: number;
+  /** Average duration in seconds of counted pauses. */
+  averagePauseDurationSec: number;
 }
 
 export interface HistoryItem {
@@ -316,9 +325,10 @@ export interface HistoryItem {
   error?: string;            // error message if transcription failed
   context?: HistoryContext;   // full pipeline context for detail view
   analysis?: SpeechAnalysis;  // cognitive wellness analysis (async, may be absent initially)
+  audioDynamics?: AudioDynamics;
 }
 
-// ─── Dictionary Entry ───────────────────────────────────────────────────────
+// === Dictionary Entry
 
 export interface DictionaryEntry {
   word: string;
@@ -326,7 +336,7 @@ export interface DictionaryEntry {
   addedAt?: number;  // Unix timestamp ms
 }
 
-// ─── Knowledge Graph ─────────────────────────────────────────
+// === Knowledge Graph
 
 export interface KnowledgeNode {
   id: string;
@@ -347,7 +357,7 @@ export interface ChatMessage {
   elapsedMs?: number;
 }
 
-// ─── Full App Config ────────────────────────────────────────────────────────
+// === Full App Config
 
 export interface AppConfig {
   // Speech-to-Text
@@ -376,6 +386,7 @@ export interface AppConfig {
   globalHotkey: string;
   pushToTalkKey: string;
   pasteLastKey: string;
+  commandHotkey: string;        // dedicated keystroke to activate command mode
 
   // Audio
   selectedMicrophoneId: string;    // '' = default
@@ -422,6 +433,12 @@ export interface AppConfig {
 
   // History data
   history: HistoryItem[];
+
+  // Speech analytics — aggregated storage for the analysis dashboard
+  analytics: SpeechAnalysis[];
+
+  // Speech analyses — full log of every generated analysis (one per history item)
+  speechAnalyses: SpeechAnalysis[];
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -442,6 +459,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   globalHotkey: 'CommandOrControl+Shift+Space',
   pushToTalkKey: 'CommandOrControl+Shift+R',
   pasteLastKey: 'CommandOrControl+Shift+V',
+  commandHotkey: 'CommandOrControl+Shift+C',
 
   selectedMicrophoneId: '',
   soundEnabled: true,
@@ -484,4 +502,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   knowledgeGraph: [],
 
   history: [],
+
+  // Speech analytics storage
+  analytics: [],
+  speechAnalyses: [],
 };

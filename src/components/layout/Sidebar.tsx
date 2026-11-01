@@ -4,7 +4,7 @@ import { useTranslation } from '../../i18n';
 import logoSrc from '../../assets/logo.png';
 import ctcLogo from '../../assets/codethecure-logo.png';
 
-export type PageID = 'dashboard' | 'dictation' | 'history' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'meditation';
+export type PageID = 'dashboard' | 'dictation' | 'history' | 'calendar' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'analysis' | 'meditation';
 
 interface SidebarProps {
   current: PageID;
@@ -29,6 +29,11 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
   },
   {
+    id: 'calendar',
+    i18nKey: 'sidebar.calendar',
+    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  },
+  {
     id: 'dictionary',
     i18nKey: 'sidebar.dictionary',
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>,
@@ -47,6 +52,11 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     id: 'knowledgeGraph',
     i18nKey: 'sidebar.knowledgeGraph',
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5a3 3 0 0 0-5.8 1.4 3.5 3.5 0 0 0-1.1 6.4 3.3 3.3 0 0 0 3 5.7A3.2 3.2 0 0 0 12 20z"/><path d="M12 4.5a3 3 0 0 1 5.8 1.4 3.5 3.5 0 0 1 1.1 6.4 3.3 3.3 0 0 1-3 5.7A3.2 3.2 0 0 1 12 20z"/><path d="M12 4.5v15.2M8.4 8.5c1.6 0 2.4.8 2.4 2m4.8-2c-1.6 0-2.4.8-2.4 2m-4.2 4.4c1.5 0 2.4.7 2.8 1.8m4.2-1.8c-1.5 0-2.4.7-2.8 1.8"/></svg>,
+  },
+  {
+    id: 'analysis',
+    i18nKey: 'sidebar.speechAnalysis',
+    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/><path d="M20 4v6h-6"/><path d="M9 15v4h4"/><path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>,
   },
 ];
 
@@ -154,9 +164,6 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           )}
         </button>
-        <a href="https://www.codethecure.app" target="_blank" rel="noopener noreferrer" title="CodeTheCure" aria-label="Open CodeTheCure.app" className="w-9 h-9 flex items-center justify-center rounded-lg">
-          <img src={ctcLogo} alt="" className="h-6 w-6 object-contain" />
-        </a>
       </div>
     </div>
   );

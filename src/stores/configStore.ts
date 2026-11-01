@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AppConfig, DEFAULT_CONFIG, DictionaryEntry, HistoryItem, KnowledgeNode, ChatMessage } from '../types/config';
+import { AppConfig, DEFAULT_CONFIG, DictionaryEntry, HistoryItem, KnowledgeNode, ChatMessage, SpeechAnalysis } from '../types/config';
 
 interface ConfigStore {
   config: AppConfig;
@@ -17,8 +17,20 @@ interface ConfigStore {
   /** Add a history item and update stats */
   addHistoryItem: (item: HistoryItem) => void;
 
+  /** Add a speech analysis entry and update analytics aggregation */
+  addSpeechAnalysis: (analysis: SpeechAnalysis) => void;
+
+  /** Clear all speech analyses (but keep history) */
+  clearSpeechAnalyses: () => void;
+
+  /** Delete a single speech analysis */
+  deleteSpeechAnalysis: (id: string) => void;
+
   /** Clear all history */
   clearHistory: () => void;
+
+  /** Clear all locally stored personal content while preserving app settings. */
+  clearAllPersonalData: () => Promise<void>;
 
   /** Delete a single history item */
   deleteHistoryItem: (id: string) => void;
@@ -107,8 +119,8 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
         );
       }
 
-      // Listen for auto-extracted knowledge graph nodes from main process
-      if (window.electronAPI?.onKnowledgeGraphUpdated) {
+  // Listen for auto-extracted knowledge graph nodes from main process
+  if (window.electronAPI?.onKnowledgeGraphUpdated) {
         ipcCleanups.push(
           window.electronAPI.onKnowledgeGraphUpdated(async () => {
             const kg = await window.electronAPI!.getConfig('knowledgeGraph');
@@ -154,11 +166,82 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
     });
   },
 
+  /** Add a speech analysis entry and update analytics aggregation */
+  addSpeechAnalysis: (analysis) => {
+    set((state) => {
+      const list = state.config.speechAnalyses || [];
+      const next = [analysis, ...list.filter((item) => item.analyzedAt !== analysis.analyzedAt)].slice(0, 500);
+      persist('speechAnalyses', next);
+      persist('analytics', next);
+      return {
+        config: {
+          ...state.config,
+          speechAnalyses: next,
+          analytics: next,
+        },
+      };
+    });
+  },
+
+  /** Clear all speech analyses (but keep history) */
+  clearSpeechAnalyses: () => {
+    set((state) => {
+      persist('speechAnalyses', []);
+      persist('analytics', []);
+      return { config: { ...state.config, speechAnalyses: [], analytics: [] } };
+    });
+  },
+
+  /** Delete a single speech analysis */
+  deleteSpeechAnalysis: (id) => {
+    set((state) => {
+      const list = (state.config.speechAnalyses || []).filter((analysis) => analysis.analyzedAt.toString() !== id);
+      persist('speechAnalyses', list);
+      persist('analytics', list);
+      return { config: { ...state.config, speechAnalyses: list, analytics: list } };
+    });
+  },
+
   clearHistory: () => {
     set((state) => {
       persist('history', []);
       return { config: { ...state.config, history: [] } };
     });
+  },
+
+  clearAllPersonalData: async () => {
+    const history = get().config.history || [];
+    if (window.electronAPI) {
+      const mediaPaths = new Set(
+        history.flatMap((item) => [item.audioPath, item.context?.screenshotPath])
+          .filter((filePath): filePath is string => Boolean(filePath)),
+      );
+      for (const filePath of mediaPaths) {
+        const deleted = await window.electronAPI.deleteMedia(filePath);
+        if (!deleted) throw new Error(`Could not delete saved media: ${filePath}`);
+      }
+      const chatResult = await window.electronAPI.saveChatMessages([]);
+      if (!chatResult.success) throw new Error(chatResult.error || 'Could not clear saved chat history');
+    } else {
+      localStorage.removeItem('rivertide-chat-messages');
+    }
+
+    const cleared: Pick<AppConfig, 'history' | 'analytics' | 'speechAnalyses' | 'personalDictionary' | 'knowledgeGraph'> = {
+      history: [],
+      analytics: [],
+      speechAnalyses: [],
+      personalDictionary: [],
+      knowledgeGraph: [],
+    };
+    for (const [key, value] of Object.entries(cleared) as [keyof typeof cleared, typeof cleared[keyof typeof cleared]][]) {
+      if (window.electronAPI) {
+        const saved = await window.electronAPI.setConfig(key, value as AppConfig[typeof key]);
+        if (!saved) throw new Error(`Could not clear saved ${key}`);
+      } else {
+        persist(key, value);
+      }
+    }
+    set((state) => ({ config: { ...state.config, ...cleared } }));
   },
 
   deleteHistoryItem: (id: string) => {

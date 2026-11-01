@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Chat
   sendChatMessage: (message: string, history: Array<{ role: string; content: string }>) => ipcRenderer.invoke('chat:send', message, history),
+  sendCommandMessage: (message: { id: string; role: 'user' | 'assistant'; content: string; timestamp: number }) => ipcRenderer.send('command:message', message),
   saveChatMessages: (messages: Array<unknown>) => ipcRenderer.invoke('chat:history:save', messages),
   loadChatMessages: () => ipcRenderer.invoke('chat:history:load'),
 
@@ -142,6 +143,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onFnKeyEvent: (cb: (event: string) => void) => {
     ipcRenderer.on('fn-key-event', (_e, event) => cb(event));
     return () => { ipcRenderer.removeAllListeners('fn-key-event'); };
+  },
+  onCommandToggle: (cb: () => void) => {
+    ipcRenderer.on('command:toggle', () => cb());
+    return () => { ipcRenderer.removeAllListeners('command:toggle'); };
+  },
+  onCommandMessage: (cb: (message: { id: string; role: 'user' | 'assistant'; content: string; timestamp: number }) => void) => {
+    ipcRenderer.on('command:message', (_e, message) => cb(message));
+    return () => { ipcRenderer.removeAllListeners('command:message'); };
   },
   onHistoryUpdated: (cb: (history: any[]) => void) => {
     ipcRenderer.on('config:history-updated', (_e, history) => cb(history));

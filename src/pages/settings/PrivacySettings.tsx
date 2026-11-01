@@ -5,16 +5,28 @@ import { TermsOfService } from '../../components/TermsOfService';
 import { useTranslation } from '../../i18n';
 import { useState } from 'react';
 import type { AppConfig } from '../../types/config';
+import { useChatStore } from '../../stores/chatStore';
 
 export function PrivacySettings() {
-  const { config, set, clearHistory } = useConfigStore();
+  const { config, set, clearAllPersonalData } = useConfigStore();
   const { t } = useTranslation();
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showTos, setShowTos] = useState(false);
+  const [clearError, setClearError] = useState('');
+  const [clearing, setClearing] = useState(false);
 
-  const handleClearAll = () => {
-    if (confirm(t('settings.privacy.clearConfirm'))) {
-      clearHistory();
+  const handleClearAll = async () => {
+    if (!confirm(t('settings.privacy.clearConfirm'))) return;
+    setClearing(true);
+    setClearError('');
+    try {
+      await clearAllPersonalData();
+      useChatStore.getState().clearSessions();
+    } catch (error) {
+      console.error('[PrivacySettings] failed to clear local data:', error);
+      setClearError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -46,12 +58,13 @@ export function PrivacySettings() {
       <hr className="border-surface-100 dark:border-surface-800/40" />
 
       <div className="space-y-2">
-        <Button variant="secondary" size="sm" onClick={handleClearAll}>
+        <Button variant="secondary" size="sm" onClick={() => void handleClearAll()} disabled={clearing}>
           {t('settings.privacy.clearAll')}
         </Button>
         <p className="text-xs text-surface-400 dark:text-surface-500">
           {t('settings.privacy.clearAllHint')}
         </p>
+        {clearError && <p role="alert" className="text-xs text-red-500">{clearError}</p>}
       </div>
 
       <hr className="border-surface-100 dark:border-surface-800/40" />

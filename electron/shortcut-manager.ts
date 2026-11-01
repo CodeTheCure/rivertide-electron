@@ -32,6 +32,7 @@ export function registerShortcuts() {
   }
 
   const key = state.configStore!.get('globalHotkey') || 'CommandOrControl+Shift+Space';
+  const commandKey = state.configStore!.get('commandHotkey') || 'CommandOrControl+Shift+C';
 
   if (key !== 'Fn' && !key.startsWith('Fn+')) {
     try {
@@ -42,12 +43,39 @@ export function registerShortcuts() {
     }
   }
 
+  // Register command mode shortcut (separate from main hotkey)
+  if (!commandKey.startsWith('Fn+')) {
+    try {
+      globalShortcut.register(commandKey, () => {
+        const overlayWindow = state.overlayWindow;
+        if (overlayWindow && !overlayWindow.isDestroyed()) {
+          overlayWindow.setOpacity(1);
+          overlayWindow.showInactive();
+          overlayWindow.webContents.send('command:toggle');
+        }
+      });
+      console.log('[Shortcut] registered command mode:', commandKey);
+    } catch (e) {
+      console.error('[Shortcut] register failed:', commandKey, e);
+    }
+  }
+
   // Sync tray menu accelerator with current hotkey
   updateTrayMenu(toggleRecording);
 
   // startFnMonitor is idempotent — won't restart if already running
   if (isMac) {
     startFnMonitor(toggleRecording, registerShortcuts);
+  }
+}
+
+/** Toggle command mode (external calls, e.g. from tray menu) */
+export function toggleCommandMode() {
+  const overlayWindow = state.overlayWindow;
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.setOpacity(1);
+    overlayWindow.showInactive();
+    overlayWindow.webContents.send('command:toggle');
   }
 }
 

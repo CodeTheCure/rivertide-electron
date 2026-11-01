@@ -140,6 +140,7 @@ export interface ElectronAPI {
 
   // ─── Chat ────────────────────────────────────────────
   sendChatMessage: (message: string, history: Array<{ role: string; content: string }>) => Promise<{ success: boolean; response?: string; error?: string }>;
+  sendCommandMessage: (message: ChatMessage) => void;
   saveChatMessages: (messages: ChatMessage[]) => Promise<{ success: boolean; error?: string }>;
   loadChatMessages: () => Promise<ChatMessage[]>;
 
@@ -164,6 +165,8 @@ export interface ElectronAPI {
   onDictionaryAutoAdded: (callback: (words: string[]) => void) => () => void;
   onKnowledgeGraphUpdated: (callback: (nodes: unknown[]) => void) => () => void;
   onFnKeyEvent: (callback: (event: string) => void) => () => void;
+  onCommandToggle: (callback: () => void) => () => void;
+  onCommandMessage: (callback: (message: ChatMessage) => void) => () => void;
   onHistoryUpdated: (callback: (history: HistoryItem[]) => void) => () => void;
 }
 

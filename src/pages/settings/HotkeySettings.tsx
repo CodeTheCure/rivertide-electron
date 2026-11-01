@@ -3,7 +3,7 @@ import { HotkeyCapture, SettingRow } from '../../components/ui';
 import { AppConfig } from '../../types/config';
 import { useTranslation } from '../../i18n';
 
-const HOTKEY_FIELDS: (keyof AppConfig)[] = ['globalHotkey', 'pushToTalkKey', 'pasteLastKey'];
+const HOTKEY_FIELDS: (keyof AppConfig)[] = ['globalHotkey', 'pushToTalkKey', 'pasteLastKey', 'commandHotkey'];
 
 export function HotkeySettings() {
   const { config, set } = useConfigStore();
@@ -29,9 +29,14 @@ export function HotkeySettings() {
           <HotkeyCapture value={config.pushToTalkKey} onChange={(v) => handleChange('pushToTalkKey', v)} usedKeys={getUsedKeys('pushToTalkKey')} />
         </SettingRow>
       </div>
-      <div className="pt-3">
+      <div className="py-3">
         <SettingRow label={t('settings.hotkey.pasteLastKey')} description={t('settings.hotkey.pasteLastHint')}>
           <HotkeyCapture value={config.pasteLastKey} onChange={(v) => handleChange('pasteLastKey', v)} usedKeys={getUsedKeys('pasteLastKey')} />
+        </SettingRow>
+      </div>
+      <div className="pt-3">
+        <SettingRow label={t('settings.hotkey.commandMode')} description={t('settings.hotkey.commandModeHint')}>
+          <HotkeyCapture value={config.commandHotkey} onChange={(v) => handleChange('commandHotkey', v)} usedKeys={getUsedKeys('commandHotkey')} />
         </SettingRow>
       </div>
     </div>

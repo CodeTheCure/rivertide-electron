@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ChatMessage } from '../types/config';
 
 export interface ChatSession { id: string; title: string; titleManual?: boolean; messages: ChatMessage[]; updatedAt: number }
-interface ChatState { sessions: ChatSession[]; activeId: string; initialized: boolean; initialize: () => void; createSession: () => void; selectSession: (id: string) => void; renameSession: (id: string, title: string) => void; appendMessage: (message: ChatMessage) => void; setMessages: (messages: ChatMessage[]) => void }
+interface ChatState { sessions: ChatSession[]; activeId: string; initialized: boolean; initialize: () => void; createSession: () => void; selectSession: (id: string) => void; renameSession: (id: string, title: string) => void; appendMessage: (message: ChatMessage) => void; setMessages: (messages: ChatMessage[]) => void; clearSessions: () => void }
 const STORAGE_KEY = 'rivertide-chat-sessions-v1';
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function persist(sessions: ChatSession[]) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); } catch { /* storage is optional */ } }
@@ -27,4 +27,5 @@ export const useChatStore = create<ChatState>((set, get) => ({
   renameSession: (sessionId, title) => { const cleanTitle = title.trim(); if (!cleanTitle) return; const next = get().sessions.map((session) => session.id === sessionId ? { ...session, title: cleanTitle, titleManual: true, updatedAt: Date.now() } : session); persist(next); set({ sessions: next }); },
   appendMessage: (message) => { const { sessions, activeId } = get(); const next = sessions.map((session) => { if (session.id !== activeId) return session; const messages = [...session.messages, message]; return { ...session, messages, title: session.titleManual ? session.title : titleFromPrompt(messages), updatedAt: Date.now() }; }); persist(next); set({ sessions: next }); },
   setMessages: (messages) => { const { sessions, activeId } = get(); const next = sessions.map((session) => session.id === activeId ? { ...session, messages, title: session.titleManual ? session.title : titleFromPrompt(messages), updatedAt: Date.now() } : session); persist(next); set({ sessions: next }); },
+  clearSessions: () => { const session = { id: id(), title: 'New chat', messages: [], updatedAt: Date.now() }; persist([session]); set({ sessions: [session], activeId: session.id, initialized: true }); },
 }));

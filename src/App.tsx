@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useConfigStore } from './stores/configStore';
 import { useTranslation, detectLocale, Locale } from './i18n';
+import { useChatStore } from './stores/chatStore';
 import { TitleBar } from './components/layout/TitleBar';
 import { Sidebar, PageID } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
@@ -17,6 +18,8 @@ import { UpdateNotification } from './components/UpdateNotification';
 import { MeditationPage } from './pages/MeditationPage';
 import { MeditationMiniPlayer } from './components/ui/MeditationMiniPlayer';
 import { meditationAudio } from './services/meditationAudio';
+import { CalendarPage } from './pages/CalendarPage';
+import { AnalysisPage } from './pages/AnalysisPage';
 
 function applyTheme(theme: string) {
   const root = document.documentElement;
@@ -31,6 +34,8 @@ function applyTheme(theme: string) {
 export default function App() {
   const [page, setPage] = useState<PageID>('dashboard');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const appendMessage = useChatStore((s) => s.appendMessage);
+  const initializeChat = useChatStore((s) => s.initialize);
   const theme = useConfigStore((s) => s.config.theme);
   const uiLanguage = useConfigStore((s) => s.config.uiLanguage);
   const onboardingCompleted = useConfigStore((s) => s.config.onboardingCompleted);
@@ -43,6 +48,12 @@ export default function App() {
   };
 
   useEffect(() => { load(); }, []);
+  useEffect(() => { initializeChat(); }, [initializeChat]);
+
+  useEffect(() => {
+    if (!window.electronAPI?.onCommandMessage) return;
+    return window.electronAPI.onCommandMessage((message) => appendMessage(message));
+  }, [appendMessage]);
 
   // Listen for navigation events from main process (e.g. Dock menu)
   useEffect(() => {
@@ -105,10 +116,12 @@ export default function App() {
       case 'dashboard': return <DashboardPage onNavigate={(p) => { if (p === 'settings') setSettingsOpen(true); else navigate(p as PageID); }} />;
       case 'dictation': return <DictationPage />;
       case 'history': return <HistoryPage />;
+      case 'calendar': return <CalendarPage />;
       case 'dictionary': return <DictionaryPage />;
       case 'chat': return <ChatPage />;
       case 'knowledgeGraph': return <KnowledgeGraphPage />;
       case 'guide': return <GroqGuidePage onOpenSettings={() => setSettingsOpen(true)} />;
+      case 'analysis': return <AnalysisPage />;
       case 'meditation': return <MeditationPage />;
     }
   };
