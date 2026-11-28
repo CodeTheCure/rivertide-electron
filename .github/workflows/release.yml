@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
-      draft: ${{ steps.tag.outputs.draft }}
+      draft: ${{ steps.release.outputs.draft }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -48,6 +48,7 @@ jobs:
           echo "tag=${REF}" >> "$GITHUB_OUTPUT"
 
       - name: Create draft release if missing
+        id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
