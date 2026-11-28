@@ -5,22 +5,32 @@
  */
 
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import crypto from 'crypto';
 import { app } from 'electron';
-import { execFile, execSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
 import { WHISPER_MODEL, WHISPER_MODEL_URL } from '../src/types/config';
+
+/** Coarse phase of the download/install flow, surfaced to the UI. */
+export type WhisperInstallStage =
+  | 'model-download'
+  | 'model-verify'
+  | 'engine-download'
+  | 'engine-install'
+  | 'done';
 
 // ─── Paths ──────────────────────────────────────────────────────────────────
 
 function getModelsDir(): string {
   const dir = path.join(app.getPath('userData'), 'whisper-models');
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
 
 function getBinaryDir(): string {
   const dir = path.join(app.getPath('userData'), 'whisper-bin');
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   return dir;
 }
 
@@ -36,6 +46,125 @@ function whisperBinaryName(): string {
 
 function whisperBinaryPath(): string {
   return path.join(getBinaryDir(), whisperBinaryName());
+}
+
+/** Locations Homebrew / distro packages commonly install the CLI to. */
+const SYSTEM_BINARY_CANDIDATES = [
+  '/opt/homebrew/bin/whisper-cli',
+  '/usr/local/bin/whisper-cli',
+  '/usr/bin/whisper-cli',
+  '/usr/local/bin/whisper',
+];
+
+function resolveSystemBinary(): string | null {
+  for (const candidate of SYSTEM_BINARY_CANDIDATES) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch {}
+  }
+  for (const name of ['whisper-cli', 'whisper']) {
+    try {
+      const found = execFileSync('which', [name], { timeout: 5000 }).toString().trim();
+      if (found) return found;
+    } catch { /* not on PATH */ }
+  }
+  return null;
+}
+
+function sha256(buf: Buffer): string {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+/** Reject files that are clearly not a GGML/GGUF Whisper model. */
+function looksLikeGgmlModel(buf: Buffer): boolean {
+  if (buf.length < 16) return false;
+  const magic = buf.subarray(0, 4).toString('latin1');
+  return magic === 'lmgg' || magic === 'ggml' || magic === 'GGUF';
+}
+
+/**
+ * Ask Hugging Face for the published SHA-256 of the model file (LFS metadata).
+ * Returns null when the metadata endpoint is unavailable so callers can fall
+ * back to a structural check instead of failing the download.
+ */
+async function expectedModelSha256(): Promise<string | null> {
+  try {
+    const res = await fetch('https://huggingface.co/api/models/ggerganov/whisper.cpp/tree/main', {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const entries = await res.json() as Array<{ path?: string; lfs?: { oid?: string } }>;
+    if (!Array.isArray(entries)) return null;
+    const match = entries.find((entry) => entry.path === WHISPER_MODEL);
+    const oid = match?.lfs?.oid;
+    return typeof oid === 'string' && /^[0-9a-f]{64}$/i.test(oid) ? oid.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** SHA-256 published by GitHub for a release asset, when available. */
+async function expectedReleaseAssetSha256(tag: string, assetName: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/ggml-org/whisper.cpp/releases/tags/${tag}`, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return null;
+    const release = await res.json() as { assets?: Array<{ name?: string; digest?: string }> };
+    const asset = release.assets?.find((a) => a.name === assetName);
+    const digest = asset?.digest;
+    if (typeof digest === 'string' && digest.startsWith('sha256:')) {
+      const value = digest.slice('sha256:'.length).toLowerCase();
+      if (/^[0-9a-f]{64}$/.test(value)) return value;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Verify bytes against an expected hash, or a structural fallback. */
+function assertIntegrity(buf: Buffer, expected: string | null, kind: 'model' | 'archive'): void {
+  if (expected) {
+    const actual = sha256(buf);
+    if (actual !== expected) {
+      throw new Error(
+        `The downloaded ${kind} failed its integrity check and was discarded. ` +
+        'Please try the download again.',
+      );
+    }
+    return;
+  }
+  if (kind === 'model' && !looksLikeGgmlModel(buf)) {
+    throw new Error('The downloaded model file was not a valid Whisper model. Please try again.');
+  }
+}
+
+function findBrew(): string | null {
+  for (const candidate of ['/opt/homebrew/bin/brew', '/usr/local/bin/brew']) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch {}
+  }
+  try {
+    return execFileSync('which', ['brew'], { timeout: 5000 }).toString().trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function extractArchive(archivePath: string, destDir: string): void {
+  const lower = archivePath.toLowerCase();
+  if (lower.endsWith('.zip')) {
+    if (process.platform === 'win32') {
+      execFileSync('powershell', [
+        '-NoProfile',
+        '-Command',
+        `Expand-Archive -LiteralPath "${archivePath}" -DestinationPath "${destDir}"`,
+      ], { timeout: 30_000 });
+    } else {
+      execFileSync('unzip', ['-o', '-q', archivePath, '-d', destDir], { timeout: 30_000 });
+    }
+    return;
+  }
+  execFileSync('tar', ['-xzf', archivePath, '-C', destDir], { timeout: 30_000 });
 }
 
 // ─── WhisperService ─────────────────────────────────────────────────────────
@@ -58,8 +187,9 @@ export class WhisperService {
   isBinaryAvailable(): boolean {
     try {
       if (fs.existsSync(whisperBinaryPath())) return true;
-      execSync('which whisper-cli', { timeout: 5000 });
-      return true;
+    } catch {}
+    try {
+      return Boolean(resolveSystemBinary());
     } catch {
       return false;
     }
@@ -83,18 +213,35 @@ export class WhisperService {
   // ─── Download ───────────────────────────────────────────────────────────
 
   /**
-   * Download the Whisper GGML model from Hugging Face.
-   * Emits progress via a callback (0–100).
+   * Download the Whisper GGML model (and the CLI engine when needed).
+   * Emits a 0–100 progress value plus a coarse stage label.
    */
   async downloadModel(
     onProgress?: (percent: number) => void,
+    onStage?: (stage: WhisperInstallStage) => void,
   ): Promise<void> {
     if (this._downloading) throw new Error('Download already in progress');
     this._downloading = true;
     this._downloadProgress = 0;
     this._abortController = new AbortController();
 
+    // Remaining 8% covers verification and engine installation.
+    const toPercent = (fraction: number) => Math.min(92, Math.round(fraction * 92));
+
     try {
+      // Model already on disk and only the engine is missing: skip the
+      // half-gigabyte re-download and install the engine directly.
+      if (this.isModelDownloaded() && !this.isBinaryAvailable()) {
+        this._downloadProgress = 95;
+        onProgress?.(95);
+        await this.downloadBinaryIfNeeded(onProgress, onStage);
+        this._downloadProgress = 100;
+        onStage?.('done');
+        onProgress?.(100);
+        return;
+      }
+
+      onStage?.('model-download');
       const response = await fetch(WHISPER_MODEL_URL, {
         signal: this._abortController.signal,
       });
@@ -116,23 +263,39 @@ export class WhisperService {
           chunks.push(value);
           received += value.length;
           if (total) {
-            this._downloadProgress = Math.round((received / total) * 100);
+            this._downloadProgress = toPercent(received / total);
             onProgress?.(this._downloadProgress);
           }
         }
       }
 
+      const buf = Buffer.concat(chunks);
+      if (buf.length < 1_000_000) {
+        throw new Error('The model download was incomplete. Please try again.');
+      }
+
+      onStage?.('model-verify');
+      onProgress?.(94);
+      const expected = await expectedModelSha256();
+      assertIntegrity(buf, expected, 'model');
+      if (!expected) {
+        console.warn('[Whisper] Hugging Face did not return a checksum; verified GGML header instead');
+      }
+
       // Write to temp file then rename (atomic write)
       const tmpPath = modelPath() + '.download';
-      const buf = Buffer.concat(chunks);
       fs.writeFileSync(tmpPath, buf);
       fs.renameSync(tmpPath, modelPath());
 
-      this._downloadProgress = 100;
-      onProgress?.(100);
+      this._downloadProgress = 95;
+      onProgress?.(95);
 
-      // Also try to download whisper binary if not present
-      await this.downloadBinaryIfNeeded(onProgress);
+      // Also try to download/install the whisper binary if not present
+      await this.downloadBinaryIfNeeded(onProgress, onStage);
+
+      this._downloadProgress = 100;
+      onStage?.('done');
+      onProgress?.(100);
     } catch (e: any) {
       this._downloadProgress = 0;
       onProgress?.(0);
@@ -152,110 +315,97 @@ export class WhisperService {
     this._abortController?.abort();
   }
 
-  private async downloadBinaryIfNeeded(onProgress?: (p: number) => void): Promise<void> {
+  private async downloadBinaryIfNeeded(
+    onProgress?: (p: number) => void,
+    onStage?: (stage: WhisperInstallStage) => void,
+  ): Promise<void> {
     if (this.isBinaryAvailable()) return;
+    onProgress?.(96);
 
     const tag = 'v1.9.1';
 
     // macOS: install via Homebrew (no pre-built binary in releases)
     if (process.platform === 'darwin') {
-      // Check if whisper-cli is already on PATH
-      try {
-        execSync('which whisper-cli', { timeout: 5000 });
-        console.log('[Whisper] whisper-cli already on PATH');
-        return;
-      } catch {}
-      console.log('[Whisper] Installing via brew install whisper-cpp...');
-      try {
-        execSync('brew install whisper-cpp', { timeout: 120_000, stdio: 'inherit' });
-        console.log('[Whisper] brew install succeeded');
-      } catch (e: any) {
+      onStage?.('engine-install');
+      onProgress?.(97);
+      const brew = findBrew();
+      if (!brew) {
         throw new Error(
-          'Failed to install whisper-cpp via Homebrew. ' +
-          'Please run "brew install whisper-cpp" manually in Terminal. ' +
-          `(${(e as Error).message})`
+          'The local Whisper engine could not be installed automatically because Homebrew was not found. ' +
+          'Install Homebrew from https://brew.sh, then click Download again. ' +
+          'Your model has already been saved, so only the engine will be installed.',
         );
       }
+      console.log('[Whisper] Installing whisper-cpp via Homebrew...');
+      try {
+        execFileSync(brew, ['install', 'whisper-cpp'], { timeout: 600_000, stdio: 'pipe' });
+        console.log('[Whisper] Homebrew install succeeded');
+      } catch (e: any) {
+        const detail = (e?.stderr ? e.stderr.toString().slice(-300) : '') || (e as Error).message;
+        throw new Error(
+          'Rivertide could not finish installing the local Whisper engine with Homebrew. ' +
+          'Check your internet connection and click Download again. ' +
+          `(${detail})`,
+        );
+      }
+      if (!this.isBinaryAvailable()) {
+        throw new Error('The Whisper engine was installed but could not be found. Please restart Rivertide.');
+      }
+      onProgress?.(100);
       return;
     }
 
-    const platformMap: Record<string, { asset: string; extract: (buf: Buffer) => Buffer }> = {
-      'linux-x64': {
-        asset: 'whisper-bin-ubuntu-x64.tar.gz',
-        extract: (buf) => {
-          const tmpDir = app.getPath('temp');
-          const archivePath = path.join(tmpDir, `whisper-bin-${Date.now()}.tar.gz`);
-          fs.writeFileSync(archivePath, buf);
-          execSync(`tar -xzf "${archivePath}" -C "${tmpDir}"`, { timeout: 30000 });
-          const releaseDir = path.join(tmpDir, 'whisper-bin-ubuntu-x64');
-          const binDir = getBinaryDir();
-          fs.copyFileSync(path.join(releaseDir, 'whisper-cli'), path.join(binDir, 'whisper-cli'));
-          for (const f of fs.readdirSync(releaseDir)) {
-            if (f.includes('.so')) fs.copyFileSync(path.join(releaseDir, f), path.join(binDir, f));
-          }
-          fs.rmSync(releaseDir, { recursive: true, force: true });
-          fs.unlinkSync(archivePath);
-          return fs.readFileSync(path.join(binDir, 'whisper-cli'));
-        },
-      },
-      'linux-arm64': {
-        asset: 'whisper-bin-ubuntu-arm64.tar.gz',
-        extract: (buf) => {
-          const tmpDir = app.getPath('temp');
-          const archivePath = path.join(tmpDir, `whisper-bin-${Date.now()}.tar.gz`);
-          fs.writeFileSync(archivePath, buf);
-          execSync(`tar -xzf "${archivePath}" -C "${tmpDir}"`, { timeout: 30000 });
-          const releaseDir = path.join(tmpDir, 'whisper-bin-ubuntu-arm64');
-          const binDir = getBinaryDir();
-          fs.copyFileSync(path.join(releaseDir, 'whisper-cli'), path.join(binDir, 'whisper-cli'));
-          for (const f of fs.readdirSync(releaseDir)) {
-            if (f.includes('.so')) fs.copyFileSync(path.join(releaseDir, f), path.join(binDir, f));
-          }
-          fs.rmSync(releaseDir, { recursive: true, force: true });
-          fs.unlinkSync(archivePath);
-          return fs.readFileSync(path.join(binDir, 'whisper-cli'));
-        },
-      },
-      'win32-x64': {
-        asset: 'whisper-bin-x64.zip',
-        extract: (buf) => {
-          const tmpDir = app.getPath('temp');
-          const archivePath = path.join(tmpDir, `whisper-bin-${Date.now()}.zip`);
-          fs.writeFileSync(archivePath, buf);
-          const extractDir = path.join(tmpDir, `whisper-extract-${Date.now()}`);
-          fs.mkdirSync(extractDir, { recursive: true });
-          execSync(`powershell -Command "Expand-Archive -Path '${archivePath}' -DestinationPath '${extractDir}'"`, { timeout: 30000 });
-          const releaseDir = path.join(extractDir, 'Release');
-          const binDir = getBinaryDir();
-          fs.copyFileSync(path.join(releaseDir, 'whisper-cli.exe'), path.join(binDir, 'whisper-cli.exe'));
-          for (const f of fs.readdirSync(releaseDir)) {
-            if (f.endsWith('.dll')) fs.copyFileSync(path.join(releaseDir, f), path.join(binDir, f));
-          }
-          fs.rmSync(extractDir, { recursive: true, force: true });
-          fs.unlinkSync(archivePath);
-          return fs.readFileSync(path.join(binDir, 'whisper-cli.exe'));
-        },
-      },
+    onStage?.('engine-download');
+    onProgress?.(97);
+
+    const platformMap: Record<string, { asset: string; releaseDir: string; binary: string }> = {
+      'linux-x64': { asset: 'whisper-bin-ubuntu-x64.tar.gz', releaseDir: 'whisper-bin-ubuntu-x64', binary: 'whisper-cli' },
+      'linux-arm64': { asset: 'whisper-bin-ubuntu-arm64.tar.gz', releaseDir: 'whisper-bin-ubuntu-arm64', binary: 'whisper-cli' },
+      'win32-x64': { asset: 'whisper-bin-x64.zip', releaseDir: 'Release', binary: 'whisper-cli.exe' },
     };
 
     const key = `${process.platform}-${process.arch}`;
     const entry = platformMap[key];
     if (!entry) {
-      throw new Error(`No pre-built binary available for ${key}. Build whisper.cpp from source or install via package manager.`);
+      throw new Error(`No automatic Whisper engine is available for ${key}.`);
     }
 
     const url = `https://github.com/ggml-org/whisper.cpp/releases/download/${tag}/${entry.asset}`;
 
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: this._abortController?.signal });
     if (!response.ok) {
-      throw new Error(`Binary download failed (HTTP ${response.status}). Install whisper.cpp manually.`);
+      throw new Error(`Whisper engine download failed (HTTP ${response.status}). Please try again.`);
     }
     const buf = Buffer.from(await response.arrayBuffer());
-    const binBuf = entry.extract(buf);
-    const binPath = whisperBinaryPath();
-    fs.writeFileSync(binPath, binBuf);
-    fs.chmodSync(binPath, 0o755);
-    console.log('[Whisper] Binary downloaded to', binPath);
+    const expected = await expectedReleaseAssetSha256(tag, entry.asset);
+    assertIntegrity(buf, expected, 'archive');
+    if (!expected) {
+      console.warn('[Whisper] GitHub did not return a checksum; verified archive extraction instead');
+    }
+
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rivertide-whisper-'));
+    try {
+      const archivePath = path.join(workDir, entry.asset);
+      fs.writeFileSync(archivePath, buf);
+      const extractDir = path.join(workDir, 'extract');
+      fs.mkdirSync(extractDir, { recursive: true });
+      extractArchive(archivePath, extractDir);
+
+      const releaseDir = path.join(extractDir, entry.releaseDir);
+      const sourceDir = fs.existsSync(releaseDir) ? releaseDir : extractDir;
+      const binDir = getBinaryDir();
+      fs.copyFileSync(path.join(sourceDir, entry.binary), path.join(binDir, entry.binary));
+      for (const f of fs.readdirSync(sourceDir)) {
+        if (f.endsWith('.so') || f.endsWith('.dylib') || f.endsWith('.dll')) {
+          fs.copyFileSync(path.join(sourceDir, f), path.join(binDir, f));
+        }
+      }
+      const binPath = whisperBinaryPath();
+      fs.chmodSync(binPath, 0o755);
+      console.log('[Whisper] Engine downloaded to', binPath);
+    } finally {
+      fs.rmSync(workDir, { recursive: true, force: true });
+    }
   }
 
   // ─── Transcription ──────────────────────────────────────────────────────
@@ -269,10 +419,10 @@ export class WhisperService {
       throw new Error('Whisper model not downloaded. Go to Settings → Speech Recognition to download it.');
     }
 
-    // Write audio to temp WAV file
+    // Write audio to a private temp file (0600) and always remove it.
     const tmpDir = app.getPath('temp');
-    const wavPath = path.join(tmpDir, `rivertide-${Date.now()}.wav`);
-    fs.writeFileSync(wavPath, audioBuffer);
+    const wavPath = path.join(tmpDir, `rivertide-${crypto.randomUUID()}.wav`);
+    fs.writeFileSync(wavPath, audioBuffer, { mode: 0o600 });
 
     try {
       // Try downloaded binary first, then system (brew) whisper-cli
@@ -313,15 +463,11 @@ export class WhisperService {
   }
 
   private transcribeWithSystemWhisper(wavPath: string): Promise<string> {
-    let binPath: string;
-    try {
-      binPath = execSync('which whisper-cli', { timeout: 5000 }).toString().trim();
-    } catch {
-      try {
-        binPath = execSync('which whisper', { timeout: 5000 }).toString().trim();
-      } catch {
-        return Promise.reject(new Error('whisper-cli not found. Install it via "brew install whisper-cpp".'));
-      }
+    const binPath = resolveSystemBinary();
+    if (!binPath) {
+      return Promise.reject(new Error(
+        'The local Whisper engine is not installed yet. Open Settings → Transcription and click Download to install it automatically.',
+      ));
     }
     return this.transcribeWithArgs(wavPath, binPath);
   }

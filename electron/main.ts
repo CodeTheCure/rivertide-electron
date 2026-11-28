@@ -109,15 +109,31 @@ app.whenReady().then(() => {
   loadLocalEnv();
   // Register media:// handler — streams local files via net.fetch
   // URL format: media:///absolute/path/to/file (non-standard scheme, raw path after media://)
-  const userDataDir = app.getPath('userData');
+  // Only recordings/screenshots in userData/media are served — never the
+  // config, keys or any other file in the app data directory.
+  const mediaDir = path.resolve(path.join(app.getPath('userData'), 'media'));
+  const isInsideMediaDir = (candidate: string) => {
+    const rel = path.relative(mediaDir, candidate);
+    return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+  };
   protocol.handle('media', (req) => {
-    const filePath = decodeURIComponent(req.url.replace(/^media:\/\//, ''));
-    const resolved = path.resolve(filePath);
-    // Security: only serve files under userData directory (case-insensitive for macOS)
-    if (!resolved.toLowerCase().startsWith(userDataDir.toLowerCase())) {
+    let resolved: string;
+    try {
+      resolved = path.resolve(decodeURIComponent(new URL(req.url).pathname));
+    } catch {
+      return new Response('Bad request', { status: 400 });
+    }
+    if (!isInsideMediaDir(resolved)) {
       return new Response('Forbidden', { status: 403 });
     }
-    return net.fetch(pathToFileURL(resolved).toString());
+    // Follow symlinks so a link inside media/ cannot point outside it.
+    try {
+      const real = fs.realpathSync(resolved);
+      if (!isInsideMediaDir(real)) return new Response('Forbidden', { status: 403 });
+      return net.fetch(pathToFileURL(real).toString());
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
   });
   state.configStore = new ConfigStore();
   state.sttService = new STTService();

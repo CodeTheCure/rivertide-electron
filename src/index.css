@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -29,10 +29,15 @@ html, body, #root {
   overflow: hidden;
 }
 
-/* Light mode base */
+/* Light mode base — warm off-white, faintly toward tan */
 body {
-  background: #ffffff;
+  background: #fbf7f1;
   color: #0c0b0a;
+  font-family: 'IBM Plex Sans', 'Avenir Next', Avenir, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Display face — reserved for the wordmark and the dashboard welcome heading. */
+.rt-display {
   font-family: 'Avenir Next', Avenir, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -285,6 +290,101 @@ body {
 .rt-dot-bounce { animation: rt-dot-bounce 1.4s ease-in-out infinite both; }
 .rt-dot-bounce:nth-child(1) { animation-delay: -0.32s; }
 .rt-dot-bounce:nth-child(2) { animation-delay: -0.16s; }
+
+/* Rivertide Pill Button — bordered, softly elevated (reference style) */
+.rt-btn {
+  position: relative;
+  border-radius: 0.875rem;
+  border: 1px solid rgba(17, 17, 17, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 6px 16px -10px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.12s cubic-bezier(0.3, 0.7, 0.4, 1),
+    box-shadow 0.12s ease,
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+.rt-btn:hover {
+  border-color: rgba(17, 17, 17, 0.24);
+}
+.rt-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.rt-btn:disabled,
+.rt-btn[aria-disabled='true'] {
+  transform: none;
+}
+.rt-btn-sm {
+  border-radius: 0.625rem;
+}
+.dark .rt-btn {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 8px 20px -12px rgba(0, 0, 0, 0.7);
+}
+.dark .rt-btn:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+}
+.dark .rt-btn:active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* Sidebar navigation button — quiet border, rounded, softly lifted when active */
+.rt-nav-btn {
+  border-radius: 0.875rem;
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 1px rgba(0, 0, 0, 0.02);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.rt-nav-btn:hover {
+  border-color: rgba(17, 17, 17, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 4px 12px -8px rgba(0, 0, 0, 0.3);
+}
+.rt-nav-btn-active {
+  border-color: rgba(17, 17, 17, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.03),
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 8px 18px -12px rgba(0, 0, 0, 0.35);
+}
+.dark .rt-nav-btn {
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.dark .rt-nav-btn:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 18px -14px rgba(0, 0, 0, 0.7);
+}
+.dark .rt-nav-btn-active {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 10px 22px -14px rgba(0, 0, 0, 0.8);
+}
 
 /* Rivertide Raised Button — "going up" 3D lift effect */
 .rt-btn-raised {

@@ -122,7 +122,7 @@ function formatTrendLabel(trend: SpeechDeviationAnalysis['trend'], t: (key: stri
   return t(`analysis.trend${trend[0].toUpperCase()}${trend.slice(1)}`);
 }
 
-export function AnalysisPage() {
+export function AnalysisPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const history = useConfigStore((s) => s.config.history) || [];
   const [search, setSearch] = useState('');
@@ -268,8 +268,9 @@ export function AnalysisPage() {
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
+    <div className={embedded ? '' : 'flex-1 flex flex-col overflow-hidden'}>
       {/* Header */}
+      {!embedded && (
       <PageHeader
         title={t('analysis.title')}
         actions={
@@ -290,9 +291,10 @@ export function AnalysisPage() {
           </div>
         }
       />
+      )}
 
-      <main className="flex-1 overflow-y-auto px-6 pb-6">
-        <div className="mx-auto max-w-4xl space-y-6">
+      <main className={embedded ? '' : 'flex-1 overflow-y-auto px-6 pb-6'}>
+        <div className={embedded ? 'space-y-6' : 'mx-auto max-w-4xl space-y-6'}>
           {chronologicalAnalyses.length > 0 && (
             <section aria-labelledby="analysis-summary-heading">
               <div className="mb-3">

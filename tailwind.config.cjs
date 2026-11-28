@@ -18,6 +18,11 @@ module.exports = {
           900: '#002520',
           950: '#001512',
         },
+        // Warm paper tint for the light theme shell (between white and tan).
+        paper: {
+          DEFAULT: '#fbf7f1',
+          deep: '#f6f0e7',
+        },
         surface: {
           0: '#ffffff',
           50: '#f2f1f0',   // neutral gray sidebar

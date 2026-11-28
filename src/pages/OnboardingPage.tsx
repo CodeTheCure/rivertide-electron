@@ -72,6 +72,15 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
     return () => { mounted = false; unsubscribe(); };
   }, [set]);
 
+  // Transcript from the practice recording. Delivered by the main process
+  // during the practice step, so no Accessibility permission is involved.
+  useEffect(() => {
+    if (!window.electronAPI) return;
+    return window.electronAPI.onPracticeText((text) => {
+      setDraftBody((prev) => (prev.trim() ? `${prev.trimEnd()} ${text.trim()}` : text.trim()));
+    });
+  }, []);
+
   useEffect(() => {
     if (step !== 'practice' || !whisperReady || !window.electronAPI) return;
     const onShortcut = (event: KeyboardEvent) => {
@@ -108,6 +117,9 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
     if (advancing) return;
     setAdvancing(true);
     try {
+      if (step === 'name') {
+        set('userName', name.trim());
+      }
       if (step === 'aiSetup' && aiApiKey.trim()) {
         const previous = config.llmProviders?.groq ?? { apiKey: '', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' };
         set('llmProviders', { ...(config.llmProviders || {}), groq: { ...previous, apiKey: aiApiKey.trim() } });
@@ -170,6 +182,7 @@ export function OnboardingPage({ onComplete }: { onComplete: () => void }) {
 
   const handleComplete = () => {
     if (name.trim()) {
+      set('userName', name.trim());
       addKnowledgeNode({
         label: 'Preferred Name',
         content: `The user prefers to be called "${name.trim()}" by Rivertide.`,

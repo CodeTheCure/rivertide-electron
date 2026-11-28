@@ -12,8 +12,45 @@
     "speechAnalysis": "语音分析",
     "settings": "设置",
     "lightMode": "浅色模式",
-    "darkMode": "深色模式"
-},
+    "darkMode": "深色模式",
+    "feedback": "反馈",
+    "feedbackTitle": "发送反馈",
+    "feedbackBody": "功能请求和问题请提交到 GitHub Issues。",
+    "feedbackLink": "打开 GitHub Issues",
+    "insights": "洞察"
+  },
+  "insights": {
+    "title": "洞察",
+    "allTime": "全部时间",
+    "currentStreak": "当前连续",
+    "day": "天",
+    "days": "天",
+    "dailyAverage": "日均",
+    "sessions": "次",
+    "bestStreak": "最长连续",
+    "totalWords": "累计口述字数",
+    "timeSaved": "节省时间",
+    "totalSessions": "听写次数",
+    "thisWeek": "本周",
+    "words": "字",
+    "sessionsTitle": "听写次数",
+    "avgLength": "平均时长",
+    "wordsPerSession": "每次字数",
+    "appsUsed": "使用应用数",
+    "appsUsedLabel": "应用数",
+    "appUsage": "应用使用",
+    "noApps": "还没有记录到应用。",
+    "dayStreak": "天连续",
+    "dayStreakPlural": "天连续",
+    "longest": "最长",
+    "less": "少",
+    "more": "多",
+    "today": "今天",
+    "peakHours": "高峰时段",
+    "busiest": "最忙",
+    "emptyTitle": "还没有洞察",
+    "emptyBody": "多听写几次，你的使用规律就会显示在这里。"
+  },
   "dashboard": {
     "timeSaved": "节省时间",
     "wordsUnit": "词",
@@ -22,7 +59,9 @@
     "processing": "处理中...",
     "transcribing": "正在转录和润色文本",
     "avgSpeed": "平均速度",
-    "heroTitle": "以你的旅程为中心的语音听写",
+    "startMeditation": "开始冥想",
+    "heroTitle": "欢迎回来，{name}",
+    "heroTitleNoName": "欢迎回来",
     "heroSubtitle": "按住 {hotkey} 开始语音听写",
     "totalTime": "总口述时间",
     "totalWords": "口述字数",
@@ -42,16 +81,17 @@
     "checkUpdate": "检查更新",
     "checking": "检查中...",
     "upToDate": "已是最新",
-    "feedback": "反馈",
+    "insightEyebrow": "为你精选的励志语录",
+    "insightNew": "换一条",
     "permMicNeeded": "未授予麦克风权限",
     "permMicAction": "授权",
     "permAccessibilityNeeded": "读取选中文本需要辅助功能权限",
     "permAccessibilityAction": "授权"
-},
+  },
   "dictation": {
     "title": "语音听写",
     "clickOrPress": "点击开始或按下"
-},
+  },
   "history": {
     "title": "历史记录",
     "clearAll": "清空全部",
@@ -93,7 +133,7 @@
     "chars": "字符",
     "selectedRange": "选区",
     "ocrDuration": "OCR 耗时"
-},
+  },
   "dictionary": {
     "title": "个人词典",
     "addPlaceholder": "添加词条（逗号分隔，例如 Kubernetes, gRPC, Rivertide）",
@@ -106,7 +146,7 @@
     "filterManual": "手动添加",
     "filterAuto": "自动学习",
     "remove": "删除"
-},
+  },
   "recording": {
     "copy": "复制",
     "copied": "已复制",
@@ -131,12 +171,12 @@
     "errorRateLimitDetail": "请求太频繁，请稍等片刻再试。",
     "errorServer": "服务暂不可用",
     "errorServerDetail": "API 服务暂时故障，请稍后再试。"
-},
+  },
   "overlay": {
     "processing": "处理中...",
     "copiedToClipboard": "已复制到剪贴板",
     "tapToCopy": "点击文字复制"
-},
+  },
   "calendar": {
     "title": "日历",
     "addEvent": "添加事件",
@@ -153,6 +193,7 @@
     "recentEvents": "最近事件",
     "addFirstEvent": "添加您的第一个事件",
     "search": "搜索事件...",
+    "dragToResize": "拖动以调整大小",
     "delete": "删除",
     "confirmDelete": "删除此事件？"
   },
@@ -238,13 +279,19 @@
       "privacy": "隐私",
       "context": "上下文",
       "advanced": "高级"
-  },
+    },
     "providers": {
       "description": "下载 Whisper 语音识别模型（Whisper Small，由 OpenAI 提供，约 465 MB）用于离线转写。",
       "provider": "提供商",
       "providerDesc": "用于此功能的 API 服务商",
       "apiKey": "API 密钥",
-      "apiKeyDesc": "从服务商控制台获取的密钥",
+      "apiKeyDesc": "密钥会加密存储在本机，保存后不再显示。",
+      "apiKeySaved": "已保存 — 输入即可替换",
+      "stageModel": "正在下载 Whisper 语音模型（约 465 MB）…",
+      "stageVerify": "正在校验下载内容…",
+      "stageEngineDownload": "正在下载本地 Whisper 引擎…",
+      "stageEngineInstall": "正在自动安装本地 Whisper 引擎，可能需要一分钟…",
+      "engineMissing": "语音模型已保存，但 Whisper 引擎尚未安装。点击下载即可自动安装。",
       "baseUrl": "基础 URL",
       "baseUrlDesc": "自定义 API 地址，使用代理或自部署服务时才需修改",
       "sttModel": "语音识别模型",
@@ -271,7 +318,7 @@
       "modelDesc": "选择推荐模型，或手动输入供应商支持的任意模型 id。",
       "model": "模型",
       "llmDesc": "使用你自己的 AI 提供商。Rivertide 会将请求直接从本机发送给你所选提供商——密钥仅存储在本地，不会上传。"
-  },
+    },
     "general": {
       "description": "外观、启动行为和输入输出偏好设置。",
       "appearance": "外观",
@@ -289,7 +336,7 @@
       "soundEnabledDesc": "录音开始和停止时播放提示音。",
       "alsoWriteClipboard": "同时复制到剪贴板",
       "alsoWriteClipboardDesc": "识别完成后，在光标处输入的同时也将结果复制到剪贴板。"
-  },
+    },
     "hotkey": {
       "description": "点击字段并按下想要的组合键来设置快捷键。",
       "toggleRecording": "切换录音",
@@ -300,12 +347,12 @@
       "pasteLastHint": "快速粘贴最近一次转录结果",
       "commandMode": "命令模式",
       "commandModeHint": "打开命令面板浮窗的全局快捷键"
-  },
+    },
     "audio": {
       "microphone": "麦克风",
       "micHint": "选择您偏好的麦克风。留空则使用系统默认。",
       "autoDetect": "自动检测（系统默认）"
-  },
+    },
     "tones": {
       "description": "控制听写输出的写作风格。设置一个默认语气，或为特定应用添加规则以自动切换风格。",
       "defaultTone": "默认语气",
@@ -322,12 +369,12 @@
       "friendly": "友好",
       "custom": "自定义",
       "customPlaceholder": "自定义语气指令..."
-  },
+    },
     "language": {
       "uiLanguage": "界面语言",
       "uiLanguageHint": "选择应用界面的显示语言",
       "auto": "自动（跟随系统）"
-  },
+    },
     "privacy": {
       "privacyDesc": "Rivertide 将设置和已保存的历史记录保存在本机。Whisper 在本机转录音频。AI 功能会将相关文本和上下文发送给您选择的服务商，并遵循该服务商的隐私与数据保留条款。",
       "saveHistory": "保存听写历史",
@@ -345,7 +392,7 @@
       "contact": "联系与支持",
       "contactDesc": "有问题或反馈？我们很乐意听取您的意见。",
       "contactLink": "访问 codethecure.app/contact 联系我们"
-  },
+    },
     "advanced": {
       "description": "微调 AI 后处理流水线。每个功能都可以单独启用或禁用。",
       "llmPostProcessing": "大模型后处理",
@@ -362,9 +409,11 @@
       "knowledgeGraphDesc": "每次听写后自动提取个人事实并添加到知识库，用于 AI 助手的个性化回答",
       "knowledgeGraphPrivacy": "完全私密。所有数据仅保存在您的本机上。",
       "muteSystemAudio": "录音时静音其他音频",
-      "muteSystemAudioDesc": "默认关闭。启用后，Rivertide 会在录音期间暂时静音系统音频，并在录音结束后恢复之前的音量。"
-  }
-},
+      "muteSystemAudioDesc": "默认关闭。启用后，Rivertide 会在录音期间暂时静音系统音频，并在录音结束后恢复之前的音量。",
+      "speechAnalysis": "语音分析",
+      "speechAnalysisDesc": "在「语音分析」页面中分析每次听写的流利度、词汇和语速。关闭后不会发送分析请求，也不会保存分析数据。"
+    }
+  },
   "context": {
     "description": "上下文感知帮助 Rivertide 理解您正在做什么，以获得更好的转录结果。",
     "activeWindowToggle": "检测当前应用",
@@ -375,7 +424,7 @@
     "accessibilityNeeded": "需要辅助功能权限 - 点击授权",
     "autoLearnToggle": "自动从转录中学习词条",
     "autoLearnDesc": "从转录中检测专有名词、品牌名和技术术语，自动添加到个人词典"
-},
+  },
   "chat": {
     "title": "AI 助手",
     "ctaTitle": "CodeTheCure AI 智能体",
@@ -397,8 +446,8 @@
       "fallback": "模型没有返回内容。",
       "noKey": "请先在设置中填写 LLM API Key。",
       "offline": "聊天功能需要 Electron 运行环境。"
-  }
-},
+    }
+  },
   "knowledgeGraph": {
     "title": "知识",
     "add": "添加信息",
@@ -425,7 +474,7 @@
     "cat_other": "其他",
     "autoExtracted": "自动",
     "manualAdded": "手动"
-},
+  },
   "update": {
     "checkNow": "检查更新",
     "checking": "检查中...",
@@ -440,24 +489,7 @@
     "ready": "更新已准备好安装",
     "readyDesc": "重启即可完成更新。",
     "restart": "立即重启"
-},
-  "onboarding": {
-    "title": "欢迎使用 Rivertide",
-    "subtitle": "告诉我一些关于你的信息，让我能给你更好的回答。",
-    "skip": "跳过",
-    "next": "下一步",
-    "done": "开始使用",
-    "q1": "你叫什么名字？或希望我怎么称呼你？",
-    "q1Placeholder": "例如：小王、Alex...",
-    "q2": "你有什么需要我了解的医疗诊断或情况吗？",
-    "q2Placeholder": "例如：ADHD、焦虑、糖尿病...（选填）",
-    "q3": "你是做什么工作或学习的？",
-    "q3Placeholder": "例如：软件工程师、学生、设计师...",
-    "q4": "还有其他想让我了解的事情吗？",
-    "q4Placeholder": "例如：你会说的语言、爱好、目标...（选填）",
-    "musicPause": "暂停音乐",
-    "musicPlay": "播放音乐"
-},
+  },
   "onboarding": {
     "title": "Welcome to Rivertide",
     "subtitle": "Tell me a bit about yourself so I can give you better answers.",
@@ -474,11 +506,11 @@
     "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)",
     "musicPause": "暂停音乐",
     "musicPlay": "播放音乐"
-},
+  },
   "hotkey": {
     "pressNow": "请按下快捷键...",
     "blocked": "该组合键已被系统占用"
-},
+  },
   "guide": {
     "title": "Groq API 密钥指南",
     "subtitle": "免费获取 Groq API 密钥，为 Rivertide 提供 AI 文本润色能力。",
@@ -493,33 +525,33 @@
       "1": {
         "title": "打开 Groq 控制台",
         "body": "在浏览器中访问 console.groq.com，在这里创建账户并管理 API 密钥。"
-    },
+      },
       "2": {
         "title": "注册或登录",
         "body": "使用 Google、GitHub、SSO 或邮箱免费创建账户，无需信用卡。"
-    },
+      },
       "3": {
         "title": "进入 API Keys",
         "body": "点击左侧边栏中的“API Keys”，也可以直接访问 console.groq.com/keys。"
-    },
+      },
       "4": {
         "title": "创建 API 密钥",
         "body": "点击“Create API key”，填写一个易识别的名称（例如“Rivertide”），然后点击创建。"
-    },
+      },
       "5": {
         "title": "复制密钥",
         "body": "密钥只会显示一次，以 gsk_ 开头。请立即复制-出于安全考虑，Groq 不会再次显示它。"
-    },
+      },
       "6": {
         "title": "粘贴到 Rivertide",
         "body": "打开 设置 → 语音转写 → Groq，将密钥粘贴到 API 密钥输入框，然后点击“测试连接”验证。"
-    }
-  },
+      }
+    },
     "securityTitle": "温馨提示",
     "securityLocal": "密钥仅保存在本机，并且只在 Rivertide 发起请求时发送到 api.groq.com。",
     "securityLost": "如果密钥丢失，在控制台删除并重新创建一个即可，无需等待。",
     "securityShare": "切勿分享密钥或将密钥提交到代码仓库。任何拿到密钥的人都可以消耗你的 Groq 配额。"
-},
+  },
   "common": {
     "close": "关闭",
     "cancel": "取消",
@@ -530,5 +562,5 @@
     "showPassword": "显示密码",
     "hidePassword": "隐藏密码",
     "clear": "清空"
-}
+  }
 }

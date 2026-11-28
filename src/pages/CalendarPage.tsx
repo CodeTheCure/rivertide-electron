@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useConfigStore } from '../stores/configStore';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui';
@@ -53,6 +53,35 @@ export function CalendarPage() {
   const [search, setSearch] = useState('');
   const [draftText, setDraftText] = useState('');
   const [draftDate, setDraftDate] = useState(formatDateKey(new Date()));
+
+  // Height of the recent-events panel. Starts compact so the calendar gets the room;
+  // the user can drag the divider above it to resize.
+  const [panelHeight, setPanelHeight] = useState(224);
+  const dragRef = useRef<{ startY: number; startHeight: number } | null>(null);
+
+  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragRef.current = { startY: e.clientY, startHeight: panelHeight };
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const next = drag.startHeight + (drag.startY - ev.clientY);
+      const max = Math.max(96, window.innerHeight * 0.65);
+      setPanelHeight(Math.min(Math.max(next, 96), max));
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   // Only show notes created in the calendar, not every dictation in history.
   const events = useMemo((): CalendarEvent[] => {
@@ -261,7 +290,7 @@ export function CalendarPage() {
       )}
 
       {/* Calendar grid */}
-      <div className="flex-none max-h-[42%] min-h-0 overflow-y-auto px-6 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-3">
         {months.map((monthGroup, mi) => (
           <div key={mi} className="mb-3">
             <h3 className="text-sm font-semibold text-surface-700 dark:text-surface-300 mb-2">
@@ -330,9 +359,23 @@ export function CalendarPage() {
         ))}
       </div>
 
+      {/* Drag handle between calendar and event list */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        onPointerDown={handleDragStart}
+        className="group flex h-2 shrink-0 cursor-row-resize items-center justify-center border-t border-surface-200 bg-transparent dark:border-surface-800"
+        title={t('calendar.dragToResize')}
+      >
+        <span className="h-1 w-10 rounded-full bg-surface-300 transition-colors group-hover:bg-brand-500 dark:bg-surface-700 dark:group-hover:bg-brand-500" />
+      </div>
+
       {/* Event list (bottom panel) */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-surface-200 px-6 py-3 dark:border-surface-800">
-        <h3 className="mb-2 shrink-0 text-sm font-semibold text-surface-700 dark:text-surface-300">
+      <div
+        style={{ height: panelHeight }}
+        className="flex shrink-0 flex-col overflow-hidden px-6 pb-3 pt-2"
+      >
+        <h3 className="mb-1.5 shrink-0 text-sm font-semibold text-surface-700 dark:text-surface-300">
           {t('calendar.recentEvents')}
           <span className="ml-1.5 text-xs font-normal text-surface-400 dark:text-surface-500">
             ({filteredEvents.length})
@@ -354,7 +397,7 @@ export function CalendarPage() {
         )}
 
         {filteredEvents.length === 0 ? (
-          <div className="py-12 text-center text-surface-400 dark:text-surface-500">
+          <div className="min-h-0 flex-1 overflow-y-auto py-6 text-center text-surface-400 dark:text-surface-500">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-3 mx-auto opacity-40">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
             </svg>

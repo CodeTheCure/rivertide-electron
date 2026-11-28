@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getConfig: (key: string) => ipcRenderer.invoke('config:get', key),
   setConfig: (key: string, value: any) => ipcRenderer.invoke('config:set', key, value),
   getAllConfig: () => ipcRenderer.invoke('config:getAll'),
+  getSecretStatus: () => ipcRenderer.invoke('secrets:status'),
+  clearProviderKey: (providerId: string) => ipcRenderer.invoke('secrets:clearProviderKey', providerId),
 
   // Media files
   saveMedia: (filename: string, base64: string) => ipcRenderer.invoke('media:save', filename, base64),
@@ -53,10 +55,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Type at cursor
   typeAtCursor: (text: string) => ipcRenderer.invoke('text:typeAtCursor', text),
 
+  // Onboarding practice (returns true when the text was routed to the draft)
+  deliverPracticeText: (text: string) => ipcRenderer.invoke('onboarding:deliverText', text),
+  onPracticeText: (cb: (text: string) => void) => {
+    ipcRenderer.on('onboarding:practice-text', (_e, text) => cb(text));
+    return () => { ipcRenderer.removeAllListeners('onboarding:practice-text'); };
+  },
+
   // Window controls
   minimize: () => ipcRenderer.invoke('window:minimize'),
   maximize: () => ipcRenderer.invoke('window:maximize'),
   close: () => ipcRenderer.invoke('window:close'),
+  toggleFullscreen: () => ipcRenderer.invoke('window:toggleFullscreen'),
+  onFullscreenChange: (cb: (active: boolean) => void) => {
+    const listener = (_e: unknown, active: boolean) => cb(active);
+    ipcRenderer.on('window:fullscreenChanged', listener);
+    return () => { ipcRenderer.removeListener('window:fullscreenChanged', listener); };
+  },
   hideOverlay: () => ipcRenderer.invoke('window:hideOverlay'),
   resizeOverlay: (w: number, h: number) => ipcRenderer.invoke('window:resizeOverlay', w, h),
 
@@ -111,6 +126,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onWhisperDownloadProgress: (cb: (percent: number) => void) => {
     ipcRenderer.on('whisper:download-progress', (_e, percent) => cb(percent));
     return () => { ipcRenderer.removeAllListeners('whisper:download-progress'); };
+  },
+  onWhisperDownloadStage: (cb: (stage: string) => void) => {
+    ipcRenderer.on('whisper:download-stage', (_e, stage) => cb(stage));
+    return () => { ipcRenderer.removeAllListeners('whisper:download-stage'); };
   },
 
   // Pipeline streaming events

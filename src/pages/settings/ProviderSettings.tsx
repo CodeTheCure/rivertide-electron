@@ -17,9 +17,12 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
   const { t } = useTranslation();
   const [dlStatus, setDlStatus] = useState<DownloadStatus>('idle');
   const [dlProgress, setDlProgress] = useState(0);
+  const [dlStage, setDlStage] = useState('');
   const [dlError, setDlError] = useState('');
   const [modelSize, setModelSize] = useState(0);
   const [binaryOk, setBinaryOk] = useState(false);
+  const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
+  const [keyDraft, setKeyDraft] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const mountedRef = useRef(true);
@@ -31,10 +34,9 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
   const isConfigured = (id: string): boolean => {
     const d = LLM_PROVIDER_MAP[id];
     if (!d) return false;
-    const stored = config.llmProviders?.[id];
-    const key = stored?.apiKey || (id === 'groq' ? config.groqApiKey : '');
     if (!d.requiresKey) return true;
-    return !!key;
+    // Credentials live in the main process only, so ask whether one is saved.
+    return Boolean(keyStatus[id]);
   };
 
   const selectProvider = (id: string) => {
@@ -53,6 +55,10 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
     window.electronAPI?.whisperIsBinaryAvailable().then(setBinaryOk);
   };
 
+  const refreshKeyStatus = () => {
+    window.electronAPI?.getSecretStatus().then((status) => setKeyStatus(status ?? {}));
+  };
+
   useEffect(() => {
     if (!window.electronAPI) return;
     Promise.all([window.electronAPI.whisperIsDownloaded(), window.electronAPI.whisperIsBinaryAvailable()]).then(([dl, binary]) => {
@@ -61,6 +67,7 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
     });
     window.electronAPI.whisperModelSize().then(setModelSize);
     checkBinary();
+    refreshKeyStatus();
   }, []);
 
   useEffect(() => {
@@ -70,10 +77,18 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
     });
   }, []);
 
+  useEffect(() => {
+    if (!window.electronAPI?.onWhisperDownloadStage) return;
+    return window.electronAPI.onWhisperDownloadStage((stage) => {
+      if (mountedRef.current) setDlStage(stage);
+    });
+  }, []);
+
   const handleDownload = async () => {
     if (!window.electronAPI) return;
     setDlStatus('downloading');
     setDlProgress(0);
+    setDlStage('model-download');
     setDlError('');
     const r = await window.electronAPI.whisperStartDownload();
     if (r.success) {
@@ -86,6 +101,7 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
       setDlStatus('error');
       setDlError(r.error || 'Download failed');
     }
+    setDlStage('');
   };
 
   const handleCancelDownload = async () => {
@@ -105,6 +121,16 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
       setTestResult({ ok: false, msg: e.message ?? String(e) });
     }
     setTesting(false);
+  };
+
+  const stageLabel = (stage: string) => {
+    switch (stage) {
+      case 'model-download': return t('settings.providers.stageModel');
+      case 'model-verify': return t('settings.providers.stageVerify');
+      case 'engine-download': return t('settings.providers.stageEngineDownload');
+      case 'engine-install': return t('settings.providers.stageEngineInstall');
+      default: return '';
+    }
   };
 
   const fmtSize = (bytes: number) => {
@@ -159,23 +185,27 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
             )}
           </div>
 
-          {/* Progress bar */}
+          {/* Progress bar + what is happening right now */}
           {dlStatus === 'downloading' && (
-            <div className="w-full h-1.5 rounded-full bg-surface-200 dark:bg-surface-700 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-brand-500 transition-all duration-300"
-                style={{ width: `${dlProgress}%` }}
-              />
-            </div>
+            <>
+              <div className="w-full h-1.5 rounded-full bg-surface-200 dark:bg-surface-700 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-brand-500 transition-all duration-300"
+                  style={{ width: `${dlProgress}%` }}
+                />
+              </div>
+              {dlStage && (
+                <p className="mt-2 text-xs text-surface-500 dark:text-surface-400">
+                  {stageLabel(dlStage)}
+                </p>
+              )}
+            </>
           )}
 
           {/* Binary not ready after model download */}
           {dlStatus === 'done' && !binaryOk && (
             <p className="mt-2 text-xs text-amber-500">
-              Model downloaded, but <code className="text-amber-600">whisper-cli</code> binary not found.
-              {navigator.platform.includes('Mac')
-                ? ' Install it: brew install whisper-cpp'
-                : ' The binary download may have failed. Try running the download again.'}
+              {t('settings.providers.engineMissing')}
             </p>
           )}
 
@@ -229,9 +259,12 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
             {def.requiresKey && (
               <SettingRow wide label={t('settings.providers.apiKey')} description={t('settings.providers.apiKeyDesc')}>
                 <PasswordInput
-                  value={current.apiKey}
-                  onChange={(e) => updateProvider({ apiKey: e.target.value })}
-                  placeholder={def.apiKeyPlaceholder}
+                  value={keyDraft[activeId] ?? ''}
+                  onChange={(e) => {
+                    setKeyDraft((draft) => ({ ...draft, [activeId]: e.target.value }));
+                    updateProvider({ apiKey: e.target.value });
+                  }}
+                  placeholder={keyStatus[activeId] ? t('settings.providers.apiKeySaved') : def.apiKeyPlaceholder}
                 />
               </SettingRow>
             )}

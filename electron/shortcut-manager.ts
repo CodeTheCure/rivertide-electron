@@ -22,15 +22,9 @@ export function registerShortcuts() {
     return;
   }
 
-  // During the email demo, handle the shortcut in the focused onboarding
-  // window. This avoids platform global-shortcut conflicts while keeping the
-  // same key available for the rest of the app after onboarding.
-  if (!state.configStore?.get('onboardingCompleted') && state.configStore?.get('onboardingDictationEnabled')) {
-    stopFnMonitor();
-    updateTrayMenu(toggleRecording);
-    return;
-  }
-
+  // The practice step registers the same keys as the rest of the app. Onboarding
+  // keeps its own window-level listener as a fallback, and toggleRecording's
+  // debounce makes a double firing harmless.
   const key = state.configStore!.get('globalHotkey') || 'CommandOrControl+Shift+Space';
   const commandKey = state.configStore!.get('commandHotkey') || 'CommandOrControl+Shift+C';
 

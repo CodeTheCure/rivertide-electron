@@ -1,22 +1,50 @@
 import { BrowserWindow, screen, shell } from 'electron';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { state, isDev, isMac } from './app-state';
+
+/** Only web links may be handed to the OS; anything else is ignored. */
+function openExternalSafely(url: string) {
+  try {
+    const parsed = new URL(url);
+    if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) return;
+    void shell.openExternal(parsed.toString());
+  } catch {
+    // Not a valid absolute URL — drop it.
+  }
+}
+
+/** True only for the app's own renderer URL (dev server or packaged dist). */
+function isInternalUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (isDev) return parsed.origin === 'http://localhost:5173';
+    if (parsed.protocol !== 'file:') return false;
+    const distDir = path.resolve(__dirname, '../../dist');
+    const filePath = path.resolve(fileURLToPath(parsed));
+    const rel = path.relative(distDir, filePath);
+    return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
 
 /** Lock down a window: block navigation to foreign URLs, open external links in system browser */
 function hardenWindow(win: BrowserWindow) {
   // Block in-app navigation to foreign origins
   win.webContents.on('will-navigate', (e, url) => {
-    const allowed = isDev ? 'http://localhost:5173' : `file://${path.join(__dirname, '../..')}`;
-    if (!url.startsWith(allowed)) {
+    if (!isInternalUrl(url)) {
       e.preventDefault();
-      shell.openExternal(url);
+      openExternalSafely(url);
     }
   });
   // Block new window creation; open in system browser instead
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternalSafely(url);
     return { action: 'deny' };
   });
+  // Never allow attachments to open in-app
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
 }
 
 export function createMainWindow() {
@@ -51,6 +79,15 @@ export function createMainWindow() {
     state.mainWindow.loadFile(path.join(__dirname, '../../dist/index.html'));
     state.mainWindow.once('ready-to-show', () => state.mainWindow?.show());
   }
+
+  // Keep the renderer in sync when the window enters/leaves fullscreen by any
+  // route (our button, Esc, or the native green button).
+  state.mainWindow.on('enter-full-screen', () => {
+    state.mainWindow?.webContents.send('window:fullscreenChanged', true);
+  });
+  state.mainWindow.on('leave-full-screen', () => {
+    state.mainWindow?.webContents.send('window:fullscreenChanged', false);
+  });
 
   state.mainWindow.on('close', (e) => {
     if (!state.quitting) {

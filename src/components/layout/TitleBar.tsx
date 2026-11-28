@@ -9,7 +9,7 @@ export function TitleBar() {
   // In web mode, render a simple header
   if (!isElectron) {
     return (
-      <div className="flex items-center h-12 bg-white dark:bg-surface-950 border-b border-surface-200 dark:border-surface-800/60 px-4">
+      <div className="flex items-center h-12 bg-paper dark:bg-surface-950 border-b border-surface-200 dark:border-surface-800/60 px-4">
         <Logo />
         <span className="text-sm font-semibold text-surface-700 dark:text-surface-300 ml-2">Rivertide</span>
       </div>
@@ -17,7 +17,7 @@ export function TitleBar() {
   }
 
   return (
-    <div className="drag-region flex items-center h-10 bg-white dark:bg-surface-950 border-b border-surface-200 dark:border-surface-800/60 select-none">
+    <div className="drag-region flex items-center h-10 bg-paper dark:bg-surface-950 border-b border-surface-200 dark:border-surface-800/60 select-none">
       {/* On macOS, leave space for native traffic light buttons; on Windows, keep left padding */}
       <div className={`flex-1 ${isMac ? 'pl-20' : 'px-4'}`} />
 

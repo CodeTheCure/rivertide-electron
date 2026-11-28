@@ -3,6 +3,8 @@ import { useConfigStore } from '../stores/configStore';
 import { useTranslation } from '../i18n';
 import { friendlyErrorMessage } from '../utils/friendlyError';
 import type { HistoryItem } from '../types/config';
+import { computeInsights, formatMinutes, formatNumber, type DayCell } from '../utils/insightsStats';
+import { InsightCard } from '../components/dashboard/InsightCard';
 import logoSrc from '../assets/logo.png';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 
@@ -64,16 +66,13 @@ function PermissionWarnings() {
 
 export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => void }) {
   const history = useConfigStore((s) => s.config.history) || [];
-  const globalHotkey = useConfigStore((s) => s.config.globalHotkey);
+  const userName = useConfigStore((s) => s.config.userName) || '';
+  const knowledgeGraph = useConfigStore((s) => s.config.knowledgeGraph) || [];
   const { t } = useTranslation();
   const [version, setVersion] = useState('');
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [selectedItem, setSelectedItem] = useState<HistoryItem | null>(null);
-  const tiltXInput = useMotionValue(0);
-  const tiltYInput = useMotionValue(0);
-  const tiltX = useSpring(tiltXInput, { stiffness: 190, damping: 22, mass: 0.7 });
-  const tiltY = useSpring(tiltYInput, { stiffness: 190, damping: 22, mass: 0.7 });
 
   useEffect(() => {
     window.electronAPI?.getVersion?.().then((v) => setVersion(v || '1.0.0')).catch(() => setVersion('1.0.0'));
@@ -146,10 +145,12 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
 
   const recentItems: HistoryItem[] = history.slice(0, 3);
 
-  const hotkey = (globalHotkey || 'CommandOrControl+Shift+Space')
-    .replace('CommandOrControl', window.electronAPI?.platform === 'darwin' ? 'CMD' : 'Ctrl')
-    .replace(/\+/g, ' + ');
-  const shortcutCopy = t('dashboard.heroSubtitle', { hotkey: '__HOTKEY__' }).split('__HOTKEY__');
+  // Greeting name: the saved preference, else the name captured during onboarding.
+  const greetingName = (() => {
+    if (userName.trim()) return userName.trim();
+    const node = knowledgeGraph.find((n) => n.label === 'Preferred Name');
+    return node?.content.match(/"([^"]+)"/)?.[1]?.trim() || '';
+  })();
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -160,66 +161,22 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
           <PermissionWarnings />
 
           {/* ── Hero ── */}
-          <div className="py-3">
-            <div className="flex items-start gap-5">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0">
-                <img src={logoSrc} className="w-12 h-12 rounded-lg" alt="" />
+          <div className="py-1">
+            <div className="flex items-center gap-4">
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0">
+                <img src={logoSrc} className="w-9 h-9 rounded-lg" alt="" />
               </div>
               <div className="flex-1 min-w-0">
-                <h1 className="text-[22px] font-bold text-surface-900 dark:text-surface-100 tracking-tight leading-tight">
-                  {t('dashboard.heroTitle')}
+                <h1 className="rt-display text-[20px] font-bold text-surface-900 dark:text-surface-100 tracking-tight leading-tight">
+                  {greetingName ? t('dashboard.heroTitle', { name: greetingName }) : t('dashboard.heroTitleNoName')}
                 </h1>
-                <p className="mt-1.5 text-sm text-surface-500 dark:text-surface-400 leading-relaxed">
-                  {shortcutCopy[0]}<kbd className="rt-keycap mx-1.5 align-middle">{hotkey}</kbd>{shortcutCopy[1]}
-                </p>
               </div>
-              <button type="button" onClick={() => onNavigate?.('meditation')} aria-label="Open Meditation" title="Meditation" className="mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-surface-200 text-surface-500 transition-colors hover:bg-surface-50 hover:text-surface-800 dark:border-surface-700 dark:hover:bg-surface-800 dark:hover:text-surface-100">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36"/></svg>
+              <button type="button" onClick={() => onNavigate?.('meditation')} aria-label={t('dashboard.startMeditation')} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-surface-200 px-3.5 text-[12px] font-medium text-surface-600 transition-colors hover:bg-surface-50 hover:text-surface-800 dark:border-surface-700 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-surface-100">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36"/></svg>
+                <span>{t('dashboard.startMeditation')}</span>
               </button>
             </div>
           </div>
-
-          {/* ── Stats ── */}
-          {hasStats && (
-            <div style={{ perspective: '1100px' }}>
-              <motion.div
-                className="rt-card overflow-hidden !p-0 relative"
-                style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: 'preserve-3d' }}
-                onMouseMove={(event) => {
-                  const bounds = event.currentTarget.getBoundingClientRect();
-                  const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-                  const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-                  tiltXInput.set(-y * 9);
-                  tiltYInput.set(x * 9);
-                }}
-                onMouseLeave={() => { tiltXInput.set(0); tiltYInput.set(0); }}
-              >
-              <div className="relative z-10 grid grid-cols-2">
-                <StatCell
-                  label={t('dashboard.totalTime')}
-                  value={stats.totalHr > 0 ? `${stats.totalHr} ${t('dashboard.hr')} ${stats.totalMin} ${t('dashboard.min')}` : `${stats.totalMin} ${t('dashboard.min')}`}
-                />
-                <StatCell
-                  label={t('dashboard.totalWords')}
-                  value={stats.totalWords >= 1000 ? `${(stats.totalWords / 1000).toFixed(1)}K` : `${stats.totalWords}`}
-                  unit={t('dashboard.wordsUnit')}
-                  border={`border-l ${STAT_BORDER}`}
-                />
-                <StatCell
-                  label={t('dashboard.timeSaved')}
-                  value={stats.savedMinutes > 60 ? `${Math.floor(stats.savedMinutes / 60)} ${t('dashboard.hr')} ${stats.savedMinutes % 60} ${t('dashboard.min')}` : `${stats.savedMinutes} ${t('dashboard.min')}`}
-                  border={`border-t ${STAT_BORDER}`}
-                />
-                <StatCell
-                  label={t('dashboard.avgSpeed')}
-                  value={`${stats.avgWPM}`}
-                  unit="WPM"
-                  border={`border-l border-t ${STAT_BORDER}`}
-                />
-              </div>
-              </motion.div>
-            </div>
-          )}
 
           {/* ── Recent transcriptions ── */}
           <div>
@@ -236,7 +193,11 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
             </div>
 
             {recentItems.length > 0 ? (
-              <div className="rt-card overflow-hidden !p-0">
+              <div className="rt-card relative overflow-hidden !p-0">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-500/[0.07] via-transparent to-brand-400/[0.09] dark:from-brand-400/[0.08] dark:to-brand-300/[0.04]"
+                />
                 {recentItems.map((item, idx) => (
                   <RecentItem
                     key={item.id}
@@ -249,7 +210,7 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
                 {onNavigate && (
                   <button
                     onClick={() => onNavigate('history')}
-                    className="w-full py-3 text-center text-[13px] text-surface-500 hover:bg-surface-50 dark:hover:bg-surface-850 transition-colors border-t border-surface-100 dark:border-surface-800/50"
+                    className="relative z-10 w-full py-3 text-center text-[13px] text-surface-500 hover:bg-surface-50 dark:hover:bg-surface-850 transition-colors border-t border-surface-100 dark:border-surface-800/50"
                   >
                     {t('dashboard.viewAll')} →
                   </button>
@@ -271,18 +232,14 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
             )}
           </div>
 
-          {/* CodeTheCure agents entry point */}
-          <div className="rt-card flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-surface-800 dark:text-surface-200">{t('chat.ctaTitle')}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-surface-500 dark:text-surface-400">{t('chat.ctaDesc')}</p>
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <a href="https://www.codethecure.app/login" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">{t('chat.ctaSignIn')}</a>
-              <a href="https://www.codethecure.app/signup" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-surface-200 px-4 py-2 text-sm font-medium text-surface-700 hover:bg-surface-50 dark:border-surface-700 dark:text-surface-300 dark:hover:bg-surface-800">{t('chat.ctaSignUp')}</a>
-            </div>
-            <p className="w-full text-[11px] leading-relaxed text-surface-400 dark:text-surface-500">{t('chat.ctaPrivacy')}</p>
-          </div>
+          {/* Daily encouragement / inspiring quote */}
+          <InsightCard />
+
+          {/* ── Dictation stats ── */}
+          {hasStats && (
+            <StatsBand history={history} />
+          )}
+
         </div>
       </div>
 
@@ -315,18 +272,104 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
   );
 }
 
-/* ── Stat cell (inside the unified stats card) ── */
-const STAT_BORDER = 'border-dashed border-surface-200 dark:border-surface-700/60';
-function StatCell({ label, value, unit, border }: { label: string; value: string; unit?: string; border?: string }) {
+/* ── Dictation stats — four Insights-style frames, keeps the 3D tilt ── */
+interface StatFrame {
+  value: string;
+  unit?: string;
+  label: string;
+  dots?: DayCell[];
+  rows: Array<{ label: string; value: string }>;
+}
+
+function StatsBand({ history }: { history: HistoryItem[] }) {
+  const { t } = useTranslation();
+  const data = useMemo(() => computeInsights(history), [history]);
+  const tiltXInput = useMotionValue(0);
+  const tiltYInput = useMotionValue(0);
+  const tiltX = useSpring(tiltXInput, { stiffness: 190, damping: 22, mass: 0.7 });
+  const tiltY = useSpring(tiltYInput, { stiffness: 190, damping: 22, mass: 0.7 });
+
+  const days = (n: number) => `${n} ${n === 1 ? t('insights.day') : t('insights.days')}`;
+
+  const frames: StatFrame[] = [
+    {
+      value: `${data.currentStreak}`,
+      unit: data.currentStreak === 1 ? t('insights.day') : t('insights.days'),
+      label: t('insights.currentStreak'),
+      dots: data.last14,
+      rows: [
+        { label: t('insights.dailyAverage'), value: `${data.dailyAvgSessions} ${t('insights.sessions')}` },
+        { label: t('insights.bestStreak'), value: days(data.bestStreak) },
+      ],
+    },
+    {
+      value: formatNumber(data.totalWords),
+      label: t('dashboard.totalWords'),
+      rows: [
+        { label: t('dashboard.timeSaved'), value: formatMinutes(data.savedMinutes) },
+        { label: t('insights.totalSessions'), value: formatNumber(data.totalSessions) },
+        { label: t('insights.thisWeek'), value: `${formatNumber(data.weekWords)} ${t('insights.words')}` },
+      ],
+    },
+  ];
+
   return (
-    <div className={`px-6 py-5 ${border || ''}`}>
-      <div className="text-[11px] text-surface-400 dark:text-surface-500 mb-2 font-medium">
-        {label}
-      </div>
-      <div className="flex items-baseline gap-1.5">
-        <span className="rt-stat-value text-2xl">{value}</span>
-        {unit && <span className="text-[13px] text-surface-400 dark:text-surface-500 font-medium">{unit}</span>}
-      </div>
+    <div style={{ perspective: '1200px' }}>
+      <motion.div
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        style={{ rotateX: tiltX, rotateY: tiltY, transformStyle: 'preserve-3d' }}
+        onMouseMove={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+          const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+          tiltXInput.set(-y * 5);
+          tiltYInput.set(x * 5);
+        }}
+        onMouseLeave={() => { tiltXInput.set(0); tiltYInput.set(0); }}
+      >
+        {frames.map((frame) => (
+          <div
+            key={frame.label}
+            className="relative overflow-hidden rounded-[24px] border border-surface-200/70 bg-white/70 p-6 dark:border-white/[0.06] dark:bg-[#232323]"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-brand-500/[0.07] via-transparent to-brand-400/[0.09] dark:from-brand-400/[0.08] dark:to-brand-300/[0.04]"
+            />
+            <div className="relative z-10">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-[34px] font-semibold leading-none tracking-tight text-surface-900 dark:text-surface-50">
+                  {frame.value}
+                </span>
+                {frame.unit && (
+                  <span className="text-[13px] font-medium text-surface-400 dark:text-surface-500">{frame.unit}</span>
+                )}
+              </div>
+              <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-surface-400 dark:text-surface-500">
+                {frame.label}
+              </p>
+              {frame.dots && (
+                <div className="mt-4 flex items-center gap-1.5">
+                  {frame.dots.map((day) => (
+                    <span
+                      key={day.date.getTime()}
+                      className={`h-3 w-3 rounded-full ${day.sessions > 0 ? 'bg-[#3b82f6]' : 'border border-surface-300 dark:border-surface-700'}`}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="mt-5 space-y-2 border-t border-surface-200/70 pt-4 dark:border-white/[0.08]">
+                {frame.rows.map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-3">
+                    <span className="text-[12.5px] text-surface-500 dark:text-surface-400">{row.label}</span>
+                    <span className="text-[12.5px] font-semibold text-surface-900 dark:text-surface-100">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </motion.div>
     </div>
   );
 }
@@ -343,7 +386,7 @@ function RecentItem({ item, expanded, isLast, onClick }: { item: HistoryItem; ex
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left flex items-center gap-3.5 px-5 transition-colors hover:bg-surface-50 dark:hover:bg-surface-850 hover:ring-1 hover:ring-brand-500/10 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset outline-none
+      className={`relative z-10 w-full text-left flex items-center gap-3.5 px-5 transition-colors hover:bg-surface-50 dark:hover:bg-surface-850 hover:ring-1 hover:ring-brand-500/10 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset outline-none
         ${expanded ? 'py-5' : 'py-3.5'}
         ${!isLast ? 'border-b border-surface-100 dark:border-surface-800/50' : ''}
         ${item.error ? 'border-l-2 border-l-red-400' : ''}`}

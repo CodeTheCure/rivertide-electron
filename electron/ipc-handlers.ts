@@ -1,37 +1,121 @@
 import { app, ipcMain, clipboard, globalShortcut, systemPreferences, screen, shell } from 'electron';
-import { execSync } from 'child_process';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { state, isMac } from './app-state';
+import { fileURLToPath } from 'node:url';
+import { state, isMac, isDev } from './app-state';
 import { errMsg } from './utils';
 import { registerShortcuts, toggleRecording } from './shortcut-manager';
 import { restartFnMonitor } from './fn-monitor';
 import { schedulePostPipelineExtraction, recordTypedText } from './auto-dict';
 import { schedulePostPipelineKG } from './knowledge-graph-extractor';
 import { restoreSystemAudio } from './audio-control';
-import { GROQ_MODEL } from '../src/types/config';
+import { REDACTED_SECRET, providerKeyStatus } from './config-store';
+import { GROQ_MODEL, DEFAULT_CONFIG, AppConfig } from '../src/types/config';
 
 // ─── Module state ───────────────────────────────────────────────────────────
 
 let pipelineRunning = false;
 let pipelineStartedAt = 0;
 const PIPELINE_TIMEOUT_MS = 60_000;
+const MAX_CHAT_HISTORY_BYTES = 2 * 1024 * 1024;
+
+// ─── IPC trust boundary ─────────────────────────────────────────────────────
+// Every handler rejects calls that do not originate from one of our own
+// windows, so an injected frame or webview cannot drive privileged APIs.
+
+function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
+  const frameUrl = event.senderFrame?.url ?? '';
+  try {
+    const url = new URL(frameUrl);
+    if (isDev) return url.origin === 'http://localhost:5173';
+    if (url.protocol !== 'file:') return false;
+    const distDir = path.resolve(__dirname, '../../dist');
+    const filePath = path.resolve(fileURLToPath(url));
+    const rel = path.relative(distDir, filePath);
+    return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
+
+function handle<A extends unknown[], R>(
+  channel: string,
+  listener: (event: IpcMainInvokeEvent, ...args: A) => R,
+) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedSender(event)) throw new Error(`Blocked ${channel}: untrusted sender`);
+    return listener(event, ...(args as A));
+  });
+}
+
+function on(channel: string, listener: (event: IpcMainEvent, ...args: any[]) => void) {
+  ipcMain.on(channel, (event, ...args) => {
+    if (!isTrustedSender(event)) return;
+    listener(event, ...args);
+  });
+}
+
+// ─── Config write validation ────────────────────────────────────────────────
+
+const CONFIG_KEYS = new Set(Object.keys(DEFAULT_CONFIG));
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function assertConfigKey(key: unknown): asserts key is keyof AppConfig {
+  if (typeof key !== 'string' || FORBIDDEN_KEYS.has(key) || !CONFIG_KEYS.has(key)) {
+    throw new Error(`Invalid config key: ${String(key)}`);
+  }
+}
+
+/** Keep only the fields we persist for a provider, masking never overwrites a key. */
+function sanitizeProviders(value: unknown, existing: AppConfig['llmProviders']): AppConfig['llmProviders'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid value for llmProviders');
+  }
+  const out: AppConfig['llmProviders'] = {};
+  for (const [id, rawProvider] of Object.entries(value as Record<string, unknown>)) {
+    if (!/^[a-z0-9_-]{1,40}$/i.test(id)) continue;
+    const provider = (rawProvider && typeof rawProvider === 'object' ? rawProvider : {}) as Record<string, unknown>;
+    const incomingKey = typeof provider.apiKey === 'string' ? provider.apiKey : '';
+    out[id] = {
+      apiKey: incomingKey === REDACTED_SECRET ? (existing[id]?.apiKey ?? '') : incomingKey,
+      baseUrl: String(provider.baseUrl ?? '').slice(0, 500),
+      model: String(provider.model ?? '').slice(0, 200),
+    };
+  }
+  return out;
+}
 
 export function setupIPC() {
-  ipcMain.on('command:message', (_event, message: { id: string; role: 'user' | 'assistant'; content: string; timestamp: number }) => {
+  on('command:message', (_event, message: { id: string; role: 'user' | 'assistant'; content: string; timestamp: number }) => {
     if (state.mainWindow && !state.mainWindow.isDestroyed()) {
       state.mainWindow.webContents.send('command:message', message);
     }
   });
 
   // ─── Config ──────────────────────────────────────────────────────────────
-  ipcMain.handle('config:get', (_e, key: string) => state.configStore!.get(key as any));
-  ipcMain.handle('config:set', (event, key: string, val: any) => {
-    state.configStore!.set(key as any, val);
+  handle('config:get', (_e, key: string) => {
+    assertConfigKey(key);
+    return state.configStore!.getRedacted(key);
+  });
+  handle('config:set', (event, key: string, val: any) => {
+    assertConfigKey(key);
+    if (key === 'groqApiKey') {
+      if (typeof val !== 'string') throw new Error('Invalid value for groqApiKey');
+      // The mask means "unchanged" — never overwrite the stored credential with it.
+      if (val !== REDACTED_SECRET) state.configStore!.set('groqApiKey', val.slice(0, 500));
+    } else if (key === 'llmProviders') {
+      state.configStore!.set(
+        'llmProviders',
+        sanitizeProviders(val, state.configStore!.getAll().llmProviders),
+      );
+    } else {
+      state.configStore!.set(key, val);
+    }
     if (key === 'onboardingCompleted' || key === 'onboardingDictationEnabled' || key === 'localWhisperModelDownloaded') {
-      if (val) {
-        restartFnMonitor(toggleRecording, registerShortcuts);
-      }
+      if (val) restartFnMonitor(toggleRecording, registerShortcuts);
+      // Always re-evaluate: a falsy value must unregister the hotkey again.
       registerShortcuts();
     }
     if (key === 'launchOnStartup') {
@@ -47,35 +131,55 @@ export function setupIPC() {
     }
     return true;
   });
-  ipcMain.handle('config:getAll', () => state.configStore!.getAll());
+  handle('config:getAll', () => state.configStore!.getAllRedacted());
+
+  // Credential status only — keys themselves never cross the bridge.
+  handle('secrets:status', () => providerKeyStatus(state.configStore!.getAll()));
+  handle('secrets:clearProviderKey', (_e, providerId: string) => {
+    if (typeof providerId !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(providerId)) {
+      throw new Error('Invalid provider id');
+    }
+    if (providerId === 'groq') state.configStore!.set('groqApiKey', '');
+    const providers = { ...state.configStore!.getAll().llmProviders };
+    if (providers[providerId]) {
+      providers[providerId] = { ...providers[providerId], apiKey: '' };
+      state.configStore!.set('llmProviders', providers);
+    }
+    return true;
+  });
 
   // ─── Whisper Model Management ────────────────────────────────────────────
 
-  ipcMain.handle('whisper:isDownloaded', () => {
+  handle('whisper:isDownloaded', () => {
     return state.sttService!.getWhisperService().isModelDownloaded();
   });
 
-  ipcMain.handle('whisper:isDownloading', () => {
+  handle('whisper:isDownloading', () => {
     return state.sttService!.getWhisperService().isDownloading();
   });
 
-  ipcMain.handle('whisper:modelSize', () => {
+  handle('whisper:modelSize', () => {
     return state.sttService!.getWhisperService().modelFileSize();
   });
 
-  ipcMain.handle('whisper:isBinaryAvailable', () => {
+  handle('whisper:isBinaryAvailable', () => {
     return state.sttService!.getWhisperService().isBinaryAvailable();
   });
 
-  ipcMain.handle('whisper:startDownload', async (event) => {
+  handle('whisper:startDownload', async (event) => {
     const ws = state.sttService!.getWhisperService();
     try {
-      await ws.downloadModel((percent) => {
-        // Broadcast progress to all windows
-        const msg = { type: 'whisper:downloadProgress', percent };
-        state.mainWindow?.webContents.send('whisper:download-progress', percent);
-        state.overlayWindow?.webContents.send('whisper:download-progress', percent);
-      });
+      await ws.downloadModel(
+        (percent) => {
+          // Broadcast progress to all windows
+          state.mainWindow?.webContents.send('whisper:download-progress', percent);
+          state.overlayWindow?.webContents.send('whisper:download-progress', percent);
+        },
+        (stage) => {
+          state.mainWindow?.webContents.send('whisper:download-stage', stage);
+          state.overlayWindow?.webContents.send('whisper:download-stage', stage);
+        },
+      );
       // Update config to mark model as downloaded
       state.configStore!.set('localWhisperModelDownloaded' as any, true);
       registerShortcuts();
@@ -85,7 +189,7 @@ export function setupIPC() {
     }
   });
 
-  ipcMain.handle('whisper:cancelDownload', () => {
+  handle('whisper:cancelDownload', () => {
     state.sttService!.getWhisperService().cancelDownload();
     return true;
   });
@@ -104,7 +208,7 @@ export function setupIPC() {
     return resolved;
   }
 
-  ipcMain.handle('media:save', (_e, filename: string, base64: string) => {
+  handle('media:save', (_e, filename: string, base64: string) => {
     const safeName = path.basename(filename);
     const filePath = path.join(mediaDir, safeName);
     assertMediaPath(filePath);
@@ -112,7 +216,7 @@ export function setupIPC() {
     return filePath;
   });
 
-  ipcMain.handle('media:read', (_e, filePath: string) => {
+  handle('media:read', (_e, filePath: string) => {
     try {
       assertMediaPath(filePath);
       if (!fs.existsSync(filePath)) return null;
@@ -120,49 +224,49 @@ export function setupIPC() {
     } catch { return null; }
   });
 
-  ipcMain.handle('media:delete', (_e, filePath: string) => {
+  handle('media:delete', (_e, filePath: string) => {
     assertMediaPath(filePath);
     if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     return true;
   });
 
   // ─── Microphone permission ──────────────────────────────────────────────
-  ipcMain.handle('mic:checkPermission', async () => {
+  handle('mic:checkPermission', async () => {
     if (isMac) return systemPreferences.getMediaAccessStatus('microphone');
     return 'granted';
   });
 
-  ipcMain.handle('mic:requestPermission', async () => {
+  handle('mic:requestPermission', async () => {
     if (isMac) return systemPreferences.askForMediaAccess('microphone');
     return true;
   });
 
   // ─── Shortcuts ──────────────────────────────────────────────────────────
-  ipcMain.handle('shortcuts:reregister', () => {
+  handle('shortcuts:reregister', () => {
     restartFnMonitor(toggleRecording, registerShortcuts);
     registerShortcuts();
     return true;
   });
 
-  ipcMain.handle('shortcuts:toggle-dictation', () => {
+  handle('shortcuts:toggle-dictation', () => {
     toggleRecording();
     return true;
   });
 
-  ipcMain.handle('shortcuts:suspend', () => {
+  handle('shortcuts:suspend', () => {
     globalShortcut.unregisterAll();
     state.shortcutsSuspended = true;
     return true;
   });
 
-  ipcMain.handle('shortcuts:resume', () => {
+  handle('shortcuts:resume', () => {
     state.shortcutsSuspended = false;
     registerShortcuts();
     return true;
   });
 
   // ─── STT ────────────────────────────────────────────────────────────────
-  ipcMain.handle('stt:transcribe', async (_e, buf: ArrayBuffer, opts?: { language?: string }) => {
+  handle('stt:transcribe', async (_e, buf: ArrayBuffer, opts?: { language?: string }) => {
     try {
       const text = await state.sttService!.transcribe(Buffer.from(buf), state.configStore!.getAll(), opts);
       return { success: true, text };
@@ -172,7 +276,7 @@ export function setupIPC() {
   });
 
   // STT test
-  ipcMain.handle('stt:testConnection', async () => {
+  handle('stt:testConnection', async () => {
     try {
       return await state.sttService!.testConnection();
     } catch (e) {
@@ -209,7 +313,7 @@ export function setupIPC() {
     if (wc && !wc.isDestroyed()) wc.send('pipeline:phase', phase);
   }
 
-  ipcMain.handle('pipeline:process', async (_e, buf: ArrayBuffer) => {
+  handle('pipeline:process', async (_e, buf: ArrayBuffer) => {
     if (pipelineRunning && Date.now() - pipelineStartedAt > PIPELINE_TIMEOUT_MS) {
       console.warn('[Pipeline] force-unlocking stale pipeline');
       pipelineRunning = false;
@@ -301,7 +405,7 @@ export function setupIPC() {
   });
 
   // ─── LLM ────────────────────────────────────────────────────────────────
-  ipcMain.handle('llm:process', async (_e, text: string, ctx?: Record<string, unknown>) => {
+  handle('llm:process', async (_e, text: string, ctx?: Record<string, unknown>) => {
     try {
       const result = await state.llmService!.process(text, state.configStore!.getAll(), ctx);
       return { success: true, text: result.text };
@@ -310,7 +414,7 @@ export function setupIPC() {
     }
   });
 
-  ipcMain.handle('llm:rewrite', async (_e, text: string, instruction: string) => {
+  handle('llm:rewrite', async (_e, text: string, instruction: string) => {
     try {
       const result = await state.llmService!.rewrite(text, instruction, state.configStore!.getAll());
       return { success: true, text: result };
@@ -320,13 +424,16 @@ export function setupIPC() {
   });
 
   // ─── Speech Analysis ────────────────────────────────────────────────────
-  ipcMain.handle('analysis:analyze', async (_e, params: {
+  handle('analysis:analyze', async (_e, params: {
     rawText: string;
     processedText: string;
     durationMs: number;
   }) => {
     try {
       const config = state.configStore!.getAll();
+      if (!config.speechAnalysisEnabled) {
+        return { success: false, error: 'Speech analysis is disabled' };
+      }
       const data = await state.llmService!.analyzeSpeech(
         params.rawText,
         params.processedText,
@@ -341,7 +448,7 @@ export function setupIPC() {
   });
 
   // ─── Chat ──────────────────────────────────────────────────────────────
-  ipcMain.handle('chat:send', async (_e, message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) => {
+  handle('chat:send', async (_e, message: string, history: Array<{ role: 'user' | 'assistant'; content: string }>) => {
     try {
       const cfg = state.configStore!.getAll();
       if (process.env.GROQ_API_KEY) {
@@ -366,16 +473,23 @@ export function setupIPC() {
 
   const chatHistoryPath = path.join(app.getPath('userData'), 'chat-history.json');
 
-  ipcMain.handle('chat:history:save', async (_e, messages: Array<unknown>) => {
+  handle('chat:history:save', async (_e, messages: Array<unknown>) => {
     try {
-      fs.writeFileSync(chatHistoryPath, JSON.stringify(messages, null, 2));
+      if (!Array.isArray(messages) || messages.length > 500) {
+        return { success: false, error: 'Invalid chat history payload' };
+      }
+      const json = JSON.stringify(messages, null, 2);
+      if (Buffer.byteLength(json, 'utf8') > MAX_CHAT_HISTORY_BYTES) {
+        return { success: false, error: 'Chat history is too large to save' };
+      }
+      fs.writeFileSync(chatHistoryPath, json, { encoding: 'utf-8', mode: 0o600 });
       return { success: true };
     } catch (e) {
       return { success: false, error: errMsg(e) };
     }
   });
 
-  ipcMain.handle('chat:history:load', async () => {
+  handle('chat:history:load', async () => {
     try {
       if (!fs.existsSync(chatHistoryPath)) return [];
       const raw = fs.readFileSync(chatHistoryPath, 'utf-8');
@@ -386,7 +500,7 @@ export function setupIPC() {
   });
 
   // ─── Groq API test ──────────────────────────────────────────────────────
-  ipcMain.handle('groq:testConnection', async () => {
+  handle('groq:testConnection', async () => {
     try {
       const cfg = state.configStore!.getAll();
       if (!cfg.groqApiKey && process.env.GROQ_API_KEY) cfg.groqApiKey = process.env.GROQ_API_KEY;
@@ -399,10 +513,26 @@ export function setupIPC() {
   });
 
   // ─── Clipboard ──────────────────────────────────────────────────────────
-  ipcMain.handle('clipboard:write', (_e, text: string) => { clipboard.writeText(text); return true; });
+  handle('clipboard:write', (_e, text: string) => { clipboard.writeText(text); return true; });
+
+  // ─── Onboarding practice delivery ───────────────────────────────────────
+  // During the practice step the transcript must land in the onboarding draft,
+  // not at the OS cursor: typeAtCursor drives ⌘V through System Events, which
+  // needs Accessibility permission a new user has not granted yet.
+  handle('onboarding:deliverText', (_e, text: string) => {
+    const practicing =
+      !state.configStore?.get('onboardingCompleted') &&
+      !!state.configStore?.get('onboardingDictationEnabled');
+    if (!practicing) return false;
+    if (typeof text !== 'string' || !text.trim()) return false;
+    if (state.mainWindow && !state.mainWindow.isDestroyed()) {
+      state.mainWindow.webContents.send('onboarding:practice-text', text);
+    }
+    return true;
+  });
 
   // ─── Type at cursor ─────────────────────────────────────────────────────
-  ipcMain.handle('text:typeAtCursor', async (_e, text: string) => {
+  handle('text:typeAtCursor', async (_e, text: string) => {
     let prevClipboard = '';
     let pasted = false;
     try {
@@ -410,17 +540,22 @@ export function setupIPC() {
       clipboard.writeText(text);
       await new Promise((r) => setTimeout(r, 50));
 
+      // Build AppleScript as argv instead of a shell string so app names can
+      // never break out into a shell command.
+      const runAppleScript = (script: string, timeout = 1500) =>
+        execFileSync('osascript', ['-e', script], { timeout, stdio: 'ignore' });
+
       if (isMac) {
         const bid = (state.lastCapturedContext?.bundleId || '').replace(/[^a-zA-Z0-9._-]/g, '');
         const targetApp = (state.lastCapturedContext?.appName || '').replace(/[^a-zA-Z0-9 ._-]/g, '');
         if (bid) {
           try {
-            execSync(`osascript -e 'tell application id "${bid}" to activate'`, { timeout: 1500 });
+            runAppleScript(`tell application id "${bid}" to activate`);
             await new Promise((r) => setTimeout(r, 120));
           } catch {
             if (targetApp) {
               try {
-                execSync(`osascript -e 'tell application "${targetApp}" to activate'`, { timeout: 1500 });
+                runAppleScript(`tell application "${targetApp}" to activate`);
                 await new Promise((r) => setTimeout(r, 120));
               } catch {}
             }
@@ -429,11 +564,19 @@ export function setupIPC() {
       }
 
       if (isMac) {
-        execSync(`osascript -e 'tell application "System Events" to keystroke "v" using command down'`);
+        runAppleScript('tell application "System Events" to keystroke "v" using command down');
       } else if (process.platform === 'win32') {
-        execSync(`powershell -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')"`);
+        execFileSync('powershell', [
+          '-NoProfile',
+          '-Command',
+          "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')",
+        ], { timeout: 5000 });
       } else {
-        try { execSync('xdotool key ctrl+v'); } catch { execSync('xsel --clipboard --output | xargs -0 xdotool type --'); }
+        try {
+          execFileSync('xdotool', ['key', 'ctrl+v'], { timeout: 5000 });
+        } catch {
+          execFileSync('xdotool', ['type', '--', text], { timeout: 5000 });
+        }
       }
       pasted = true;
 
@@ -453,12 +596,19 @@ export function setupIPC() {
   });
 
   // ─── Window controls ────────────────────────────────────────────────────
-  ipcMain.handle('window:minimize', () => state.mainWindow?.minimize());
-  ipcMain.handle('window:maximize', () => {
+  handle('window:minimize', () => state.mainWindow?.minimize());
+  handle('window:maximize', () => {
     state.mainWindow?.isMaximized() ? state.mainWindow.unmaximize() : state.mainWindow?.maximize();
   });
-  ipcMain.handle('window:close', () => state.mainWindow?.hide());
-  ipcMain.handle('window:hideOverlay', () => {
+  handle('window:close', () => state.mainWindow?.hide());
+  handle('window:toggleFullscreen', () => {
+    const win = state.mainWindow;
+    if (!win) return false;
+    const next = !win.isFullScreen();
+    win.setFullScreen(next);
+    return next;
+  });
+  handle('window:hideOverlay', () => {
     if (state.isRecording) state.isRecording = false;
     const ACTIVATE_SUPPRESS_MS = 600;
     state.suppressActivateUntil = Date.now() + ACTIVATE_SUPPRESS_MS;
@@ -474,50 +624,58 @@ export function setupIPC() {
       y: dY + dH - pillH - 8,
     });
   });
-  ipcMain.handle('window:resizeOverlay', (_e, w: number, h: number) => {
+  handle('window:resizeOverlay', (_e, w: number, h: number) => {
     if (!state.overlayWindow) return;
     const overlayBounds = state.overlayWindow.getBounds();
     const display = screen.getDisplayNearestPoint({ x: overlayBounds.x, y: overlayBounds.y });
     const { x: dX, y: dY, width: dW, height: dH } = display.workArea;
+    const width = Math.min(Math.max(Math.round(Number(w) || 0), 120), Math.min(1000, dW));
+    const height = Math.min(Math.max(Math.round(Number(h) || 0), 40), Math.min(900, dH));
     state.overlayWindow.setBounds({
-      width: w, height: h,
-      x: dX + Math.round((dW - w) / 2),
-      y: dY + dH - h - 8,
+      width, height,
+      x: dX + Math.round((dW - width) / 2),
+      y: dY + dH - height - 8,
     });
   });
 
   // ─── Auto updater ────────────────────────────────────────────────────────
-  ipcMain.handle('updater:check', () => {
+  handle('updater:check', () => {
     const { checkForUpdatesNow } = require('./auto-updater');
     return checkForUpdatesNow();
   });
-  ipcMain.handle('updater:download', () => {
+  handle('updater:download', () => {
     const { downloadUpdateNow } = require('./auto-updater');
     return downloadUpdateNow();
   });
-  ipcMain.handle('updater:install', () => {
+  handle('updater:install', () => {
     const { quitAndInstallUpdate } = require('./auto-updater');
     quitAndInstallUpdate();
   });
-  ipcMain.handle('updater:getVersion', () => app.getVersion());
+  handle('updater:getVersion', () => app.getVersion());
 
   // ─── Context awareness ───────────────────────────────────────────────────
-  ipcMain.handle('context:getLastContext', () => resolveContext());
+  handle('context:getLastContext', () => resolveContext());
 
-  ipcMain.handle('context:checkAccessibility', () => {
+  handle('context:checkAccessibility', () => {
     if (!isMac) return 'granted';
     return systemPreferences.isTrustedAccessibilityClient(false) ? 'granted' : 'not-determined';
   });
 
-  ipcMain.handle('context:requestAccessibility', () => {
+  handle('context:requestAccessibility', () => {
     if (!isMac) return true;
     return systemPreferences.isTrustedAccessibilityClient(true);
   });
 
   // ─── Shell: Show item in folder ───────────────────────────────────
-  ipcMain.handle('shell:showItemInFolder', (_e, filePath: string) => {
+  handle('shell:showItemInFolder', (_e, filePath: string) => {
     try {
-      shell.showItemInFolder(filePath);
+      const userDataDir = path.resolve(app.getPath('userData'));
+      const resolved = path.resolve(String(filePath));
+      const rel = path.relative(userDataDir, resolved);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+        return { success: false, error: 'Access denied: path outside app data' };
+      }
+      shell.showItemInFolder(resolved);
       return { success: true };
     } catch (e) {
       return { success: false, error: errMsg(e) };

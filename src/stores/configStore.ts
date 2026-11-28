@@ -60,6 +60,19 @@ interface ConfigStore {
   loadChatMessages: () => Promise<ChatMessage[]>;
 }
 
+/** Remove saved media for history entries that are no longer kept. */
+function deleteMediaFor(items: HistoryItem[]) {
+  if (!window.electronAPI || items.length === 0) return;
+  const paths = new Set<string>();
+  for (const item of items) {
+    if (item.audioPath) paths.add(item.audioPath);
+    if (item.context?.screenshotPath) paths.add(item.context.screenshotPath);
+  }
+  for (const filePath of paths) {
+    window.electronAPI.deleteMedia(filePath).catch(() => {});
+  }
+}
+
 function persist(key: string, value: any) {
   if (window.electronAPI) {
     window.electronAPI.setConfig(key as keyof AppConfig, value);
@@ -161,6 +174,9 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
         const cutoff = Date.now() - (ms[retention] ?? Infinity);
         history = history.filter(h => h.timestamp >= cutoff);
       }
+      // Delete media belonging to entries dropped by capping or retention.
+      const keptIds = new Set(history.map((h) => h.id));
+      deleteMediaFor(state.config.history.filter((h) => !keptIds.has(h.id)));
       persist('history', history);
       return { config: { ...state.config, history } };
     });
@@ -204,6 +220,7 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
 
   clearHistory: () => {
     set((state) => {
+      deleteMediaFor(state.config.history);
       persist('history', []);
       return { config: { ...state.config, history: [] } };
     });
@@ -246,7 +263,9 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
 
   deleteHistoryItem: (id: string) => {
     set((state) => {
+      const removed = state.config.history.filter((h) => h.id === id);
       const history = state.config.history.filter((h) => h.id !== id);
+      deleteMediaFor(removed);
       persist('history', history);
       return { config: { ...state.config, history } };
     });

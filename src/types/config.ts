@@ -424,6 +424,7 @@ export interface AppConfig {
   // Onboarding
   onboardingCompleted: boolean;    // has the user completed first-time onboarding?
   onboardingDictationEnabled: boolean; // allow dictation during the final onboarding practice step
+  userName: string;                // preferred name, used for greetings
 
   // Personal dictionary
   personalDictionary: DictionaryEntry[];
@@ -433,6 +434,9 @@ export interface AppConfig {
 
   // History data
   history: HistoryItem[];
+
+  // Speech analytics — opt-out switch for the analysis pipeline
+  speechAnalysisEnabled: boolean;
 
   // Speech analytics — aggregated storage for the analysis dashboard
   analytics: SpeechAnalysis[];
@@ -496,12 +500,16 @@ export const DEFAULT_CONFIG: AppConfig = {
   knowledgeGraphEnabled: true,
   onboardingCompleted: false,
   onboardingDictationEnabled: false,
+  userName: '',
 
   personalDictionary: [],
 
   knowledgeGraph: [],
 
   history: [],
+
+  // Speech analytics
+  speechAnalysisEnabled: true,
 
   // Speech analytics storage
   analytics: [],

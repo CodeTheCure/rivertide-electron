@@ -46,6 +46,13 @@ export function AdvancedSettings() {
       </>)}
 
       <Toggle
+        checked={config.speechAnalysisEnabled}
+        onChange={(v) => set('speechAnalysisEnabled', v)}
+        label={t('settings.advanced.speechAnalysis')}
+        description={t('settings.advanced.speechAnalysisDesc')}
+      />
+
+      <Toggle
         checked={config.knowledgeGraphEnabled}
         onChange={(v) => set('knowledgeGraphEnabled', v)}
         label={t('settings.advanced.knowledgeGraphTitle')}

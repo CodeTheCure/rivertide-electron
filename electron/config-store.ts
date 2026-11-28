@@ -1,7 +1,95 @@
 import fs from 'fs';
 import path from 'path';
-import { app } from 'electron';
+import { app, safeStorage } from 'electron';
 import { AppConfig, DEFAULT_CONFIG } from '../src/types/config';
+
+/** Placeholder sent to the renderer in place of a stored credential. */
+export const REDACTED_SECRET = '••••••••';
+
+// ─── Secret-at-rest helpers ────────────────────────────────────────────────
+
+function encryptValue(value: unknown): unknown {
+  if (typeof value !== 'string' || !value) return value;
+  if (!safeStorage.isEncryptionAvailable()) return value;
+  try {
+    return { __enc: safeStorage.encryptString(value).toString('base64') };
+  } catch {
+    return value;
+  }
+}
+
+function decryptValue(value: unknown): string {
+  if (value && typeof value === 'object' && typeof (value as any).__enc === 'string') {
+    try {
+      return safeStorage.decryptString(Buffer.from((value as any).__enc, 'base64'));
+    } catch {
+      // Keychain entry is gone (restored backup, different machine, etc.).
+      // Drop the unusable ciphertext instead of failing the whole config load.
+      console.error('[ConfigStore] could not decrypt stored credential — the key must be re-entered');
+      return '';
+    }
+  }
+  return typeof value === 'string' ? value : '';
+}
+
+/** Encrypt credentials before they hit disk. */
+function encryptSecrets(config: AppConfig): Record<string, unknown> {
+  const providers = config.llmProviders && typeof config.llmProviders === 'object'
+    ? config.llmProviders
+    : {};
+  return {
+    ...config,
+    groqApiKey: encryptValue(config.groqApiKey),
+    llmProviders: Object.fromEntries(
+      Object.entries(providers).map(([id, provider]) => [
+        id,
+        { ...provider, apiKey: encryptValue(provider?.apiKey) },
+      ]),
+    ),
+  };
+}
+
+/** Decrypt credentials read from disk (also tolerates legacy plaintext). */
+function decryptSecrets(raw: any): any {
+  if (!raw || typeof raw !== 'object') return raw;
+  const out: any = { ...raw };
+  out.groqApiKey = decryptValue(raw.groqApiKey);
+  if (raw.llmProviders && typeof raw.llmProviders === 'object' && !Array.isArray(raw.llmProviders)) {
+    out.llmProviders = Object.fromEntries(
+      Object.entries(raw.llmProviders).map(([id, provider]: [string, any]) => [
+        id,
+        { ...(provider ?? {}), apiKey: decryptValue(provider?.apiKey) },
+      ]),
+    );
+  }
+  return out;
+}
+
+/** Copy of the config safe to hand to the renderer (credentials masked). */
+function redactSecrets(config: AppConfig): AppConfig {
+  const providers = config.llmProviders && typeof config.llmProviders === 'object'
+    ? config.llmProviders
+    : {};
+  return {
+    ...config,
+    groqApiKey: config.groqApiKey ? REDACTED_SECRET : '',
+    llmProviders: Object.fromEntries(
+      Object.entries(providers).map(([id, provider]) => [
+        id,
+        { ...provider, apiKey: provider?.apiKey ? REDACTED_SECRET : '' },
+      ]),
+    ),
+  };
+}
+
+/** Which providers currently have a saved credential. */
+export function providerKeyStatus(config: AppConfig): Record<string, boolean> {
+  const providers = config.llmProviders ?? {};
+  const status: Record<string, boolean> = {};
+  for (const id of Object.keys(providers)) status[id] = Boolean(providers[id]?.apiKey);
+  if (config.groqApiKey) status.groq = true;
+  return status;
+}
 
 /**
  * Apply all migrations to a raw config object. Returns { config, changed }.
@@ -105,7 +193,7 @@ export class ConfigStore {
     try {
       if (fs.existsSync(this.filePath)) {
         const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf-8'));
-        return migrateConfig(raw);
+        return migrateConfig(decryptSecrets(raw));
       }
     } catch (e) {
       console.error('[ConfigStore] load error — attempting backup recovery:', e);
@@ -114,7 +202,7 @@ export class ConfigStore {
         if (fs.existsSync(bakPath)) {
           const raw = JSON.parse(fs.readFileSync(bakPath, 'utf-8'));
           console.log('[ConfigStore] recovered from backup');
-          return migrateConfig(raw);
+          return migrateConfig(decryptSecrets(raw));
         }
       } catch (bakErr) {
         console.error('[ConfigStore] backup recovery also failed:', bakErr);
@@ -126,14 +214,20 @@ export class ConfigStore {
   private save(): void {
     try {
       const dir = path.dirname(this.filePath);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       const tmpPath = this.filePath + '.tmp';
-      const json = JSON.stringify(this.data, null, 2);
-      fs.writeFileSync(tmpPath, json, 'utf-8');
+      const json = JSON.stringify(encryptSecrets(this.data), null, 2);
+      // Credentials live in this file — keep it owner-only.
+      fs.writeFileSync(tmpPath, json, { encoding: 'utf-8', mode: 0o600 });
+      try { fs.chmodSync(tmpPath, 0o600); } catch {}
       if (fs.existsSync(this.filePath)) {
-        try { fs.copyFileSync(this.filePath, this.filePath + '.bak'); } catch {}
+        try {
+          fs.copyFileSync(this.filePath, this.filePath + '.bak');
+          fs.chmodSync(this.filePath + '.bak', 0o600);
+        } catch {}
       }
       fs.renameSync(tmpPath, this.filePath);
+      try { fs.chmodSync(this.filePath, 0o600); } catch {}
     } catch (e) {
       console.error('[ConfigStore] save error:', e);
     }
@@ -150,5 +244,18 @@ export class ConfigStore {
 
   getAll(): AppConfig {
     return { ...this.data };
+  }
+
+  /** Config with credentials masked — the only shape the renderer should see. */
+  getAllRedacted(): AppConfig {
+    return redactSecrets(this.data);
+  }
+
+  getRedacted<K extends keyof AppConfig>(key: K): AppConfig[K] {
+    return redactSecrets(this.data)[key];
+  }
+
+  hasSecret(providerId: string): boolean {
+    return Boolean(this.data.llmProviders?.[providerId]?.apiKey || (providerId === 'groq' && this.data.groqApiKey));
   }
 }

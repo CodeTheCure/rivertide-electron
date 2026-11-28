@@ -12,8 +12,45 @@
     "speechAnalysis": "Speech Analysis",
     "settings": "Settings",
     "lightMode": "Light mode",
-    "darkMode": "Dark mode"
-},
+    "darkMode": "Dark mode",
+    "feedback": "Feedback",
+    "feedbackTitle": "Send feedback",
+    "feedbackBody": "Feature requests and bugs should go in the GitHub issues.",
+    "feedbackLink": "Open GitHub issues",
+    "insights": "Insights"
+  },
+  "insights": {
+    "title": "Insights",
+    "allTime": "All time",
+    "currentStreak": "Current streak",
+    "day": "day",
+    "days": "days",
+    "dailyAverage": "Daily average",
+    "sessions": "sessions",
+    "bestStreak": "Best streak",
+    "totalWords": "Total words dictated",
+    "timeSaved": "Time saved",
+    "totalSessions": "Sessions",
+    "thisWeek": "This week",
+    "words": "words",
+    "sessionsTitle": "Sessions",
+    "avgLength": "Avg length",
+    "wordsPerSession": "Words per session",
+    "appsUsed": "Apps used",
+    "appsUsedLabel": "Apps used",
+    "appUsage": "App usage",
+    "noApps": "No apps recorded yet.",
+    "dayStreak": "day streak",
+    "dayStreakPlural": "day streak",
+    "longest": "Longest",
+    "less": "Less",
+    "more": "More",
+    "today": "Today",
+    "peakHours": "Peak hours",
+    "busiest": "Busiest",
+    "emptyTitle": "No insights yet",
+    "emptyBody": "Dictate a few times and your patterns will show up here."
+  },
   "dashboard": {
     "timeSaved": "Time saved",
     "wordsUnit": "words",
@@ -22,7 +59,9 @@
     "processing": "Processing...",
     "transcribing": "Transcribing & polishing your text",
     "avgSpeed": "Avg Speed",
-    "heroTitle": "Voice dictation centered around your journey",
+    "startMeditation": "Start meditation",
+    "heroTitle": "Welcome back, {name}",
+    "heroTitleNoName": "Welcome back",
     "heroSubtitle": "Hold {hotkey} to voice dictate",
     "totalTime": "Total Dictation",
     "totalWords": "Words Dictated",
@@ -42,16 +81,17 @@
     "checkUpdate": "Check for updates",
     "checking": "Checking...",
     "upToDate": "Up to date",
-    "feedback": "Feedback",
+    "insightEyebrow": "Inspiring quotes for you",
+    "insightNew": "New insight",
     "permMicNeeded": "Microphone permission not granted",
     "permMicAction": "Grant",
     "permAccessibilityNeeded": "Accessibility permission needed for reading selected text",
     "permAccessibilityAction": "Grant"
-},
+  },
   "dictation": {
     "title": "Voice Dictation",
     "clickOrPress": "Click to start or press"
-},
+  },
   "history": {
     "title": "History",
     "clearAll": "Clear all",
@@ -93,7 +133,7 @@
     "chars": "chars",
     "selectedRange": "Selection",
     "ocrDuration": "OCR Duration"
-},
+  },
   "dictionary": {
     "title": "Personal Dictionary",
     "addPlaceholder": "Add terms (comma-separated, e.g. Kubernetes, gRPC, Rivertide)",
@@ -106,7 +146,7 @@
     "filterManual": "Manual",
     "filterAuto": "Auto-learned",
     "remove": "Remove"
-},
+  },
   "recording": {
     "copy": "Copy",
     "copied": "Copied",
@@ -131,12 +171,12 @@
     "errorRateLimitDetail": "Too many requests. Please wait a moment and try again.",
     "errorServer": "Service Unavailable",
     "errorServerDetail": "The API service is temporarily down. Please try again later."
-},
+  },
   "overlay": {
     "processing": "Processing...",
     "copiedToClipboard": "Copied to clipboard",
     "tapToCopy": "Tap text to copy"
-},
+  },
   "calendar": {
     "title": "Calendar",
     "addEvent": "Add Event",
@@ -153,6 +193,7 @@
     "recentEvents": "Recent Events",
     "addFirstEvent": "Add your first event",
     "search": "Search events...",
+    "dragToResize": "Drag to resize",
     "delete": "Delete",
     "confirmDelete": "Delete this event?"
   },
@@ -238,13 +279,19 @@
       "privacy": "Privacy",
       "context": "Context",
       "advanced": "Advanced"
-  },
+    },
     "providers": {
       "description": "Download the Whisper speech recognition model (Whisper Small, provided by OpenAI, ~465 MB) for offline transcription.",
       "provider": "Provider",
       "providerDesc": "The API service to use for this capability",
       "apiKey": "API Key",
-      "apiKeyDesc": "Your secret key from the provider's dashboard",
+      "apiKeyDesc": "Stored encrypted on this device. It is never shown again after saving.",
+      "apiKeySaved": "Saved — type to replace",
+      "stageModel": "Downloading the Whisper speech model (~465 MB)…",
+      "stageVerify": "Verifying the download…",
+      "stageEngineDownload": "Downloading the local Whisper engine…",
+      "stageEngineInstall": "Installing the local Whisper engine automatically. This can take a minute…",
+      "engineMissing": "The speech model is saved, but the Whisper engine is not installed yet. Click Download to install it automatically.",
       "baseUrl": "Base URL",
       "baseUrlDesc": "Custom API endpoint. Only change if using a proxy or self-hosted service.",
       "sttModel": "STT Model",
@@ -271,7 +318,7 @@
       "modelDesc": "Pick a suggestion or type any model id your provider supports.",
       "model": "Model",
       "llmDesc": "Bring your own AI provider. Rivertide sends your requests straight from this device to the provider you pick — keys are stored locally and never leave your machine."
-  },
+    },
     "general": {
       "description": "Appearance, startup behavior, and input/output preferences.",
       "appearance": "Appearance",
@@ -289,7 +336,7 @@
       "soundEnabledDesc": "Play a beep when recording starts and stops.",
       "alsoWriteClipboard": "Also copy to clipboard",
       "alsoWriteClipboardDesc": "After typing at cursor, also copy the result to clipboard."
-  },
+    },
     "hotkey": {
       "description": "Click on a field and press your desired key combination to set a shortcut.",
       "toggleRecording": "Toggle Recording",
@@ -300,12 +347,12 @@
       "pasteLastHint": "Quickly paste the most recent transcription result",
       "commandMode": "Command Mode",
       "commandModeHint": "Global shortcut to open the command palette overlay"
-  },
+    },
     "audio": {
       "microphone": "Microphone",
       "micHint": "Select your preferred microphone. Leave empty to use the system default.",
       "autoDetect": "Auto-detect (system default)"
-  },
+    },
     "tones": {
       "description": "Control the writing style of your dictation output. Set a default tone for all apps, or add rules so specific apps get a different style automatically.",
       "defaultTone": "Default Tone",
@@ -322,12 +369,12 @@
       "friendly": "Friendly",
       "custom": "Custom",
       "customPlaceholder": "Custom tone instruction..."
-  },
+    },
     "language": {
       "uiLanguage": "Interface Language",
       "uiLanguageHint": "Choose the language for the application interface",
       "auto": "Auto (System)"
-  },
+    },
     "privacy": {
       "privacyDesc": "Rivertide stores your settings and saved history on this device. Whisper transcribes audio locally. AI features send relevant text and context to your selected provider, whose privacy and retention terms apply.",
       "saveHistory": "Save dictation history",
@@ -345,7 +392,7 @@
       "contact": "Contact & Support",
       "contactDesc": "Have questions or feedback? We'd love to hear from you.",
       "contactLink": "Contact us at codethecure.app/contact"
-  },
+    },
     "advanced": {
       "description": "Fine-tune the AI post-processing pipeline. Each feature can be individually enabled or disabled.",
       "llmPostProcessing": "LLM Post-Processing",
@@ -362,9 +409,11 @@
       "knowledgeGraphDesc": "After each dictation, extract personal facts and add them to your knowledge for personalized AI chat responses",
       "knowledgeGraphPrivacy": "Fully private. All data is saved locally on your machine.",
       "muteSystemAudio": "Silence other audio while recording",
-      "muteSystemAudioDesc": "Off by default. When enabled, Rivertide temporarily mutes system audio during recording and restores its previous level when recording ends."
-  }
-},
+      "muteSystemAudioDesc": "Off by default. When enabled, Rivertide temporarily mutes system audio during recording and restores its previous level when recording ends.",
+      "speechAnalysis": "Speech analysis",
+      "speechAnalysisDesc": "Analyze each dictation for fluency, vocabulary, and pacing in the Speech Analysis page. When off, no analysis requests are sent and no analysis data is saved."
+    }
+  },
   "context": {
     "description": "Context awareness helps Rivertide understand what you're working on for better transcription results.",
     "activeWindowToggle": "Detect active application",
@@ -375,7 +424,7 @@
     "accessibilityNeeded": "Accessibility permission required - click to grant",
     "autoLearnToggle": "Auto-learn terms from transcriptions",
     "autoLearnDesc": "Detect proper nouns, brand names, and technical terms from transcriptions and add them to your dictionary automatically"
-},
+  },
   "chat": {
     "title": "AI Chat",
     "ctaTitle": "CodeTheCure AI Agents",
@@ -397,8 +446,8 @@
       "fallback": "No response from the model.",
       "noKey": "Add an LLM API key in Settings to chat.",
       "offline": "Chat needs the Electron runtime."
-  }
-},
+    }
+  },
   "knowledgeGraph": {
     "title": "Knowledge",
     "add": "Add Info",
@@ -425,7 +474,7 @@
     "cat_other": "Other",
     "autoExtracted": "Auto",
     "manualAdded": "Manual"
-},
+  },
   "update": {
     "checkNow": "Check for Updates",
     "checking": "Checking...",
@@ -440,7 +489,7 @@
     "ready": "Update ready to install",
     "readyDesc": "Restart to complete the update.",
     "restart": "Restart Now"
-},
+  },
   "onboarding": {
     "title": "Welcome to Rivertide",
     "subtitle": "Tell me a bit about yourself so I can give you better answers.",
@@ -457,11 +506,11 @@
     "q4Placeholder": "e.g. Languages you speak, hobbies, goals... (optional)",
     "musicPause": "Pause music",
     "musicPlay": "Play music"
-},
+  },
   "hotkey": {
     "pressNow": "Press your shortcut now...",
     "blocked": "This combination is reserved"
-},
+  },
   "guide": {
     "title": "Groq API Key Guide",
     "subtitle": "Set up a free Groq API key to power AI text polishing in Rivertide.",
@@ -476,33 +525,33 @@
       "1": {
         "title": "Open the Groq Console",
         "body": "In your browser, go to console.groq.com. This is where you'll create your account and manage API keys."
-    },
+      },
       "2": {
         "title": "Sign up or log in",
         "body": "Create a free account with Google, GitHub, SSO, or email. No credit card is required."
-    },
+      },
       "3": {
         "title": "Go to API Keys",
         "body": "Click \"API Keys\" in the left sidebar. You can also jump straight to console.groq.com/keys."
-    },
+      },
       "4": {
         "title": "Create an API key",
         "body": "Click \"Create API key\", give it a recognizable name (e.g. \"Rivertide\"), then click Create."
-    },
+      },
       "5": {
         "title": "Copy the key",
         "body": "Your key appears once and starts with gsk_. Copy it right away - for security, Groq won't show it again."
-    },
+      },
       "6": {
         "title": "Paste it into Rivertide",
         "body": "Open Settings → Transcription → Groq, paste the key into the API Key field, then click \"Test Connection\" to verify."
-    }
-  },
+      }
+    },
     "securityTitle": "Good to know",
     "securityLocal": "Your key is stored locally on this device and is only sent to api.groq.com when Rivertide makes a request.",
     "securityLost": "If you lose a key, delete it in the console and create a new one - you don't need to wait for anything.",
     "securityShare": "Never share your key or commit it to source control. Anyone with it can spend your Groq quota."
-},
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",
@@ -513,5 +562,5 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "clear": "Clear"
-}
+  }
 }

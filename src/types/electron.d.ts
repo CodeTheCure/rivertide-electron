@@ -55,6 +55,8 @@ export interface ElectronAPI {
   getConfig: <K extends keyof AppConfig>(key: K) => Promise<AppConfig[K]>;
   setConfig: <K extends keyof AppConfig>(key: K, value: AppConfig[K]) => Promise<boolean>;
   getAllConfig: () => Promise<AppConfig>;
+  getSecretStatus: () => Promise<Record<string, boolean>>;
+  clearProviderKey: (providerId: string) => Promise<boolean>;
 
   // ─── Media Files ────────────────────────────────────
   saveMedia: (filename: string, base64: string) => Promise<string>;
@@ -78,6 +80,7 @@ export interface ElectronAPI {
   whisperIsBinaryAvailable: () => Promise<boolean>;
   whisperStartDownload: () => Promise<{ success: boolean; error?: string }>;
   whisperCancelDownload: () => Promise<boolean>;
+  onWhisperDownloadStage: (cb: (stage: string) => void) => () => void;
 
   // ─── STT ───────────────────────────────────────────
   transcribe: (audioBuffer: ArrayBuffer, options?: { language?: string }) => Promise<{
@@ -116,10 +119,17 @@ export interface ElectronAPI {
   // ─── Type at cursor ──────────────────────────────
   typeAtCursor: (text: string) => Promise<{ success: boolean; error?: string }>;
 
+  // ─── Onboarding practice ─────────────────────────
+  /** Routes transcript to the practice draft; true when onboarding consumed it. */
+  deliverPracticeText: (text: string) => Promise<boolean>;
+  onPracticeText: (cb: (text: string) => void) => () => void;
+
   // ─── Window controls ────────────────────────────
   minimize: () => Promise<void>;
   maximize: () => Promise<void>;
   close: () => Promise<void>;
+  toggleFullscreen: () => Promise<boolean>;
+  onFullscreenChange: (callback: (active: boolean) => void) => () => void;
   hideOverlay: () => Promise<void>;
   resizeOverlay: (w: number, h: number) => Promise<void>;
 

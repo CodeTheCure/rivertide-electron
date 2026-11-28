@@ -4,7 +4,7 @@ import { useTranslation } from '../../i18n';
 import logoSrc from '../../assets/logo.png';
 import ctcLogo from '../../assets/codethecure-logo.png';
 
-export type PageID = 'dashboard' | 'dictation' | 'history' | 'calendar' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'analysis' | 'meditation';
+export type PageID = 'dashboard' | 'insights' | 'dictation' | 'history' | 'calendar' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'analysis' | 'meditation';
 
 interface SidebarProps {
   current: PageID;
@@ -17,6 +17,11 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     id: 'dashboard',
     i18nKey: 'sidebar.home',
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+  },
+  {
+    id: 'insights',
+    i18nKey: 'sidebar.insights',
+    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="8"/><line x1="18" y1="20" x2="18" y2="11"/></svg>,
   },
   {
     id: 'dictation',
@@ -53,12 +58,9 @@ const navItems: Array<{ id: PageID; i18nKey: string; icon: JSX.Element }> = [
     i18nKey: 'sidebar.knowledgeGraph',
     icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5a3 3 0 0 0-5.8 1.4 3.5 3.5 0 0 0-1.1 6.4 3.3 3.3 0 0 0 3 5.7A3.2 3.2 0 0 0 12 20z"/><path d="M12 4.5a3 3 0 0 1 5.8 1.4 3.5 3.5 0 0 1 1.1 6.4 3.3 3.3 0 0 1-3 5.7A3.2 3.2 0 0 1 12 20z"/><path d="M12 4.5v15.2M8.4 8.5c1.6 0 2.4.8 2.4 2m4.8-2c-1.6 0-2.4.8-2.4 2m-4.2 4.4c1.5 0 2.4.7 2.8 1.8m4.2-1.8c-1.5 0-2.4.7-2.8 1.8"/></svg>,
   },
-  {
-    id: 'analysis',
-    i18nKey: 'sidebar.speechAnalysis',
-    icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/><path d="M20 4v6h-6"/><path d="M9 15v4h4"/><path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>,
-  },
 ];
+
+const REPO_ISSUES_URL = 'https://github.com/CodeTheCure/rivertide-electron/issues';
 
 export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
   const theme = useConfigStore((s) => s.config.theme);
@@ -66,6 +68,14 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const [logoHovered, setLogoHovered] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+
+  useEffect(() => {
+    if (!feedbackOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFeedbackOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [feedbackOpen]);
   useEffect(() => {
     if (current !== 'meditation') return;
     const timer = window.setTimeout(() => setCollapsed(true), 240);
@@ -79,7 +89,7 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
   const isDark = theme === 'dark';
 
   return (
-    <div className={`flex flex-col border-r border-surface-200 dark:border-surface-800/60 bg-surface-50 dark:bg-surface-950 transition-all duration-200 ${collapsed ? 'w-[60px]' : 'w-[200px]'}`}>
+    <div className={`flex flex-col border-r border-surface-200 dark:border-surface-800/60 bg-paper-deep dark:bg-surface-950 transition-all duration-200 ${collapsed ? 'w-[60px]' : 'w-[172px]'}`}>
       {/* Brand + collapse toggle (click logo to collapse, hover shows arrow) */}
       <div className="relative px-3 pt-5 pb-4">
         <div
@@ -94,7 +104,7 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
           <img src={logoSrc} className={`${collapsed ? 'w-10 h-10 max-w-none' : 'w-6 h-6'} rounded shrink-0 object-contain ${logoHovered ? 'opacity-90' : ''}`} alt="" />
           {!collapsed && (
             <>
-              <span className="text-[17px] font-bold text-surface-900 dark:text-surface-100 tracking-tight">
+              <span className="rt-display text-[17px] font-bold text-surface-900 dark:text-surface-100 tracking-tight">
                 Rivertide
               </span>
               {/* Collapse arrow — only visible on hover */}
@@ -122,17 +132,17 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-2 space-y-0.5">
+      <nav className="flex-1 px-2 space-y-1.5">
         {navItems.map((item) => {
           const active = current === item.id;
           return (
             <button
               key={item.id}
               onClick={() => onNavigate(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] transition-all duration-150
+              className={`w-full flex items-center gap-3 px-3 py-2.5 text-[13px] rt-nav-btn
                 ${collapsed ? 'justify-center' : ''}
                 ${active
-                  ? 'bg-brand-500/10 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300 font-semibold'
+                  ? 'rt-nav-btn-active bg-brand-500/10 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300 font-semibold'
                   : 'text-surface-500 hover:text-surface-800 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-850'
                 }`}
               title={collapsed ? t(item.i18nKey) : undefined}
@@ -143,6 +153,22 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
           );
         })}
       </nav>
+
+      {/* Feedback */}
+      <div className={`px-2 pt-3 pb-2 ${collapsed ? 'flex justify-center' : ''}`}>
+        <button
+          onClick={() => setFeedbackOpen(true)}
+          title={t('sidebar.feedback')}
+          className={`rt-btn flex items-center bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700
+            text-surface-700 dark:text-surface-200 text-[13px] font-medium transition-colors
+            ${collapsed ? 'w-9 h-9 justify-center' : 'w-full gap-2.5 px-3 py-2.5'}`}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.8-.8L3 21l1.9-5.2a8.4 8.4 0 0 1-1.4-4.6 8.4 8.4 0 0 1 9-8.2 8.4 8.4 0 0 1 8.5 8.5z"/>
+          </svg>
+          {!collapsed && <span>{t('sidebar.feedback')}</span>}
+        </button>
+      </div>
 
       {/* Bottom icons */}
       <div className={`px-2 py-3 border-t border-surface-200 dark:border-surface-800/40 flex items-center gap-1 ${collapsed ? 'flex-col' : ''}`}>
@@ -165,6 +191,45 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
           )}
         </button>
       </div>
+
+      {feedbackOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center animate-fade-in"
+          onClick={(e) => { if (e.target === e.currentTarget) setFeedbackOpen(false); }}
+        >
+          <div className="rt-card w-[420px] max-w-[90vw] p-6 relative">
+            <button
+              onClick={() => setFeedbackOpen(false)}
+              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              aria-label={t('common.close')}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+            <h2 className="text-base font-bold text-surface-900 dark:text-surface-100 mb-2">
+              {t('sidebar.feedbackTitle')}
+            </h2>
+            <p className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed mb-5">
+              {t('sidebar.feedbackBody')}
+            </p>
+            <a
+              href={REPO_ISSUES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rt-btn inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-[#1a1a1a] hover:bg-[#2a2a2a] dark:bg-white dark:hover:bg-surface-200 text-white dark:text-[#1a1a1a] transition-colors"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.7A5.2 5.2 0 0 0 19.9 5a4.9 4.9 0 0 0-.1-3.7s-1.2-.4-4 1.5a13.6 13.6 0 0 0-7.6 0C5.4.9 4.2 1.3 4.2 1.3A4.9 4.9 0 0 0 4.1 5a5.2 5.2 0 0 0-1.4 3.8c0 5.2 3.2 6.4 6.2 6.7a3.4 3.4 0 0 0-.9 2.6V22"/>
+              </svg>
+              {t('sidebar.feedbackLink')}
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+              </svg>
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

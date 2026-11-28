@@ -263,18 +263,31 @@ export function useRecorder() {
         if (!isStale) {
           let outputSuccess = false;
           if (window.electronAPI) {
+            // During onboarding practice the draft is the output target. Pasting
+            // at the cursor needs Accessibility, which a new user has not granted.
+            let deliveredToPractice = false;
             try {
-              const r = await window.electronAPI.typeAtCursor(text);
-              outputSuccess = r.success;
+              deliveredToPractice = await window.electronAPI.deliverPracticeText(text);
             } catch {
-              outputSuccess = false;
+              deliveredToPractice = false;
             }
-            if (!outputSuccess) {
-              // Paste failed — write to clipboard as fallback (restore already happened immediately)
-              await window.electronAPI.writeClipboard(text);
-            } else if (configRef.current.alsoWriteClipboard) {
-              // Wait for typeAtCursor's 500ms clipboard restore to complete, then write
-              setTimeout(() => window.electronAPI?.writeClipboard(text), 600);
+
+            if (deliveredToPractice) {
+              outputSuccess = true;
+            } else {
+              try {
+                const r = await window.electronAPI.typeAtCursor(text);
+                outputSuccess = r.success;
+              } catch {
+                outputSuccess = false;
+              }
+              if (!outputSuccess) {
+                // Paste failed — write to clipboard as fallback (restore already happened immediately)
+                await window.electronAPI.writeClipboard(text);
+              } else if (configRef.current.alsoWriteClipboard) {
+                // Wait for typeAtCursor's 500ms clipboard restore to complete, then write
+                setTimeout(() => window.electronAPI?.writeClipboard(text), 600);
+              }
             }
           } else {
             try { await navigator.clipboard.writeText(text); } catch {}
@@ -305,7 +318,7 @@ export function useRecorder() {
           context: buildContext(true),
         };
         addHistoryItem(item);
-        if (window.electronAPI?.analyzeSpeech && configRef.current.historyEnabled) {
+        if (window.electronAPI?.analyzeSpeech && configRef.current.historyEnabled && configRef.current.speechAnalysisEnabled) {
           void window.electronAPI.analyzeSpeech({
             rawText: item.rawText,
             processedText: item.processedText,

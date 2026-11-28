@@ -5,6 +5,7 @@ import { useChatStore } from './stores/chatStore';
 import { TitleBar } from './components/layout/TitleBar';
 import { Sidebar, PageID } from './components/layout/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
+import { InsightsPage } from './pages/InsightsPage';
 import { DictationPage } from './pages/DictationPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { DictionaryPage } from './pages/DictionaryPage';
@@ -96,7 +97,7 @@ export default function App() {
 
   if (!loaded) {
     return (
-      <div className="h-screen flex items-center justify-center bg-white dark:bg-surface-950">
+      <div className="h-screen flex items-center justify-center bg-paper dark:bg-surface-950">
         <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -105,7 +106,7 @@ export default function App() {
   // Show onboarding if not completed
   if (!onboardingCompleted) {
     return (
-      <div className="h-screen flex flex-col bg-white dark:bg-surface-950">
+      <div className="h-screen flex flex-col bg-paper dark:bg-surface-950">
         <OnboardingPage onComplete={() => {}} />
       </div>
     );
@@ -113,6 +114,7 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
+      case 'insights': return <InsightsPage />;
       case 'dashboard': return <DashboardPage onNavigate={(p) => { if (p === 'settings') setSettingsOpen(true); else navigate(p as PageID); }} />;
       case 'dictation': return <DictationPage />;
       case 'history': return <HistoryPage />;
@@ -127,7 +129,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative h-screen flex flex-col bg-white dark:bg-surface-950">
+    <div className="relative h-screen flex flex-col bg-paper dark:bg-surface-950">
       <TitleBar />
       {page !== 'meditation' && <MeditationMiniPlayer />}
       <div className="flex-1 flex overflow-hidden">
@@ -136,7 +138,7 @@ export default function App() {
           onNavigate={navigate}
           onOpenSettings={() => setSettingsOpen(true)}
         />
-        <main className="flex-1 flex flex-col overflow-hidden bg-white dark:bg-surface-900">
+        <main className="flex-1 flex flex-col overflow-hidden bg-paper dark:bg-surface-900">
           {renderPage()}
         </main>
       </div>
