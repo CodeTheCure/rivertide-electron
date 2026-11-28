@@ -13,9 +13,77 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.event.inputs.ref || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
+  # Create the (draft) release up front so the three platform jobs only upload
+  # assets to it. Build output goes straight to the release, never through
+  # Actions artifacts, which are capped by the account storage quota.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      draft: ${{ steps.tag.outputs.draft }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          REF="${{ github.event.inputs.ref || '' }}"
+          if [ -z "$REF" ]; then
+            REF="${GITHUB_REF#refs/tags/}"
+          fi
+          REF="${REF#refs/tags/}"
+          # Manual dispatch may point at a branch/commit; fall back to the
+          # version declared in package.json so the tag stays a version tag.
+          if ! printf '%s' "$REF" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
+            REF="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=${REF}" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release if missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; uploading to it."
+            DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+            echo "draft=${DRAFT}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "draft=true" >> "$GITHUB_OUTPUT"
+          cat > notes.md <<'EOF'
+          ## Download
+
+          | Platform | File |
+          |----------|------|
+          | **Windows** | `Rivertide-Setup-*.exe` or `Rivertide.Setup-*.exe` |
+          | **macOS (Apple Silicon)** | `Rivertide-*-arm64.dmg` |
+          | **macOS (Intel)** | `Rivertide-*.dmg` _(not arm64)_ |
+          | **Linux** | `Rivertide-*.AppImage` or `rivertide_*.deb` |
+
+          > Other files (`.yml`, `.blockmap`) are used for auto-updates — you can ignore them.
+
+          ---
+          EOF
+          gh release create "$TAG" \
+            --draft \
+            --title "Rivertide $TAG" \
+            --notes-file notes.md \
+            --generate-notes
+          echo "Created draft release $TAG"
+
   build:
+    needs: prepare
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
@@ -29,21 +97,18 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.inputs.ref || github.ref }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
           cache: 'npm'
 
-      - name: Sync version from git tag
+      - name: Sync version from release tag
         run: |
-          REF="${{ github.event.inputs.ref || '' }}"
-          if [ -z "$REF" ]; then
-            REF="${GITHUB_REF#refs/tags/v}"
-          fi
+          REF="${{ needs.prepare.outputs.tag }}"
           REF="${REF#refs/tags/v}"
           REF="${REF#v}"
           echo "Syncing package.json version to $REF"
@@ -62,46 +127,31 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: opentype-${{ matrix.platform }}
-          path: |
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
-            release/*.exe
-            release/*.msi
-            release/*.yml
-            release/*.blockmap
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Create GitHub Release
+      - name: Upload installers to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.ref || github.ref_name }}
-          files: artifacts/**/*
-          generate_release_notes: true
-          body: |
-            ## Download
-
-            | Platform | File |
-            |----------|------|
-            | **Windows** | `Rivertide-Setup-*.exe` or `Rivertide.Setup-*.exe` |
-            | **macOS (Apple Silicon)** | `Rivertide-*-arm64.dmg` |
-            | **macOS (Intel)** | `Rivertide-*.dmg` _(not arm64)_ |
-            | **Linux** | `Rivertide-*.AppImage` or `rivertide_*.deb` |
-
-            > Other files (`.yml`, `.blockmap`) are used for auto-updates — you can ignore them.
-
-            ---
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          draft: ${{ needs.prepare.outputs.draft }}
+          fail_on_unmatched_files: false
+          files: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.msi
+            release/*.AppImage
+            release/*.deb
+            release/*.yml
+            release/*.blockmap
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
