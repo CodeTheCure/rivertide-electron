@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useConfigStore } from '../stores/configStore';
 import { PageHeader } from '../components/layout/PageHeader';
 import { Button } from '../components/ui';
+import { JuniperHandoff } from '../components/recording/JuniperHandoff';
 import { HistoryItem } from '../types/config';
 import { friendlyErrorMessage } from '../utils/friendlyError';
 import { countWords } from '../utils/wordCount';
@@ -371,6 +372,12 @@ function DetailModal({ item, onClose, t, onDownloadAudio }: { item: HistoryItem;
             </button>
           </div>
         )}
+
+        <JuniperHandoff
+          key={item.id}
+          text={item.processedText || item.rawText}
+          className="px-5 py-3 border-b border-surface-200 dark:border-surface-800/40"
+        />
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-0">

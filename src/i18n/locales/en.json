@@ -148,6 +148,9 @@
     "remove": "Remove"
   },
   "recording": {
+    "openJuniper": "Copy transcript and open Juniper",
+    "juniperPaste": "Transcript copied. Paste it into Juniper, review it, and send when ready.",
+    "juniperError": "Could not complete the handoff. Try again or copy the transcript manually.",
     "copy": "Copy",
     "copied": "Copied",
     "polished": "Polished",

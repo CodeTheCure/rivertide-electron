@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../ui';
+import { JuniperHandoff } from './JuniperHandoff';
 import { useTranslation } from '../../i18n';
 import { friendlyErrorMessage } from '../../utils/friendlyError';
 
@@ -40,6 +41,7 @@ export function ResultPanel({ rawText, processedText, error }: ResultPanelProps)
     } catch {}
   };
 
+  const transcript = showRaw ? rawText : processedText || rawText;
   const reduction = rawText && processedText && rawText !== processedText
     ? Math.round((1 - processedText.length / rawText.length) * 100)
     : 0;
@@ -64,8 +66,9 @@ export function ResultPanel({ rawText, processedText, error }: ResultPanelProps)
       {/* Text content */}
       <div className="p-4">
         <p className="text-surface-800 dark:text-surface-200 text-[15px] leading-relaxed whitespace-pre-wrap">
-          {showRaw ? rawText : processedText}
+          {transcript}
         </p>
+        <JuniperHandoff key={transcript} text={transcript} className="mt-3" />
       </div>
 
       {/* Stats footer */}

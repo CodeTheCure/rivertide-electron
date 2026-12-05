@@ -514,6 +514,11 @@ export function setupIPC() {
 
   // ─── Clipboard ──────────────────────────────────────────────────────────
   handle('clipboard:write', (_e, text: string) => { clipboard.writeText(text); return true; });
+  handle('juniper:openWithTranscript', async (_e, text: unknown) => {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('A transcript is required');
+    await shell.openExternal('https://www.codethecure.app/app?view=juniper');
+    clipboard.writeText(text);
+  });
 
   // ─── Onboarding practice delivery ───────────────────────────────────────
   // During the practice step the transcript must land in the onboarding draft,

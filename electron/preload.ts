@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Clipboard
   writeClipboard: (text: string) => ipcRenderer.invoke('clipboard:write', text),
+  openJuniperWithTranscript: (text: string) => ipcRenderer.invoke('juniper:openWithTranscript', text),
 
   // Type at cursor
   typeAtCursor: (text: string) => ipcRenderer.invoke('text:typeAtCursor', text),

@@ -148,6 +148,9 @@
     "remove": "删除"
   },
   "recording": {
+    "openJuniper": "复制转录文本并打开 Juniper",
+    "juniperPaste": "已复制转录文本。请粘贴到 Juniper，确认后再发送。",
+    "juniperError": "无法完成交接。请重试或手动复制转录文本。",
     "copy": "复制",
     "copied": "已复制",
     "polished": "润色后",

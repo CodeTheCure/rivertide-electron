@@ -115,6 +115,7 @@ export interface ElectronAPI {
 
   // ─── Clipboard ─────────────────────────────────────
   writeClipboard: (text: string) => Promise<boolean>;
+  openJuniperWithTranscript: (text: string) => Promise<void>;
 
   // ─── Type at cursor ──────────────────────────────
   typeAtCursor: (text: string) => Promise<{ success: boolean; error?: string }>;
