@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useConfigStore } from '../../stores/configStore';
 import { useTranslation } from '../../i18n';
 import logoSrc from '../../assets/logo.png';
+import { MeditationMiniPlayer } from '../ui/MeditationMiniPlayer';
 import ctcLogo from '../../assets/codethecure-logo.png';
 
 export type PageID = 'dashboard' | 'insights' | 'dictation' | 'history' | 'calendar' | 'dictionary' | 'chat' | 'knowledgeGraph' | 'guide' | 'analysis' | 'meditation';
@@ -92,11 +93,15 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
     <div className={`flex flex-col border-r border-surface-200 dark:border-surface-800/60 bg-paper-deep dark:bg-surface-950 transition-all duration-200 ${collapsed ? 'w-[60px]' : 'w-[172px]'}`}>
       {/* Brand + collapse toggle (click logo to collapse, hover shows arrow) */}
       <div className="relative px-3 pt-5 pb-4">
-        <div
+        <button
+          type="button"
           onClick={() => setCollapsed(!collapsed)}
           onMouseEnter={() => setLogoHovered(true)}
           onMouseLeave={() => setLogoHovered(false)}
-          className={`flex items-center cursor-pointer select-none rounded-xl transition-all duration-150
+          aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          aria-expanded={!collapsed}
+          title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          className={`w-full flex items-center cursor-pointer select-none rounded-xl transition-all duration-150
             ${collapsed ? 'justify-center mx-auto' : 'gap-2.5 pl-5'}
             ${logoHovered ? 'bg-surface-100 dark:bg-surface-800/50' : ''}
             py-2 -mx-1 px-3`}
@@ -128,7 +133,7 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
               </svg>
             </div>
           )}
-        </div>
+        </button>
       </div>
 
       {/* Navigation */}
@@ -138,7 +143,10 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onNavigate(item.id)}
+              aria-label={t(item.i18nKey)}
+              aria-current={active ? 'page' : undefined}
               className={`w-full flex items-center gap-3 px-3 py-2.5 text-[13px] rt-nav-btn
                 ${collapsed ? 'justify-center' : ''}
                 ${active
@@ -154,10 +162,18 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
         })}
       </nav>
 
+      {current !== 'meditation' && (
+        <div className="px-2 pt-2">
+          <MeditationMiniPlayer collapsed={collapsed} onOpen={() => onNavigate('meditation')} />
+        </div>
+      )}
+
       {/* Feedback */}
       <div className={`px-2 pt-3 pb-2 ${collapsed ? 'flex justify-center' : ''}`}>
         <button
+          type="button"
           onClick={() => setFeedbackOpen(true)}
+          aria-label={t('sidebar.feedback')}
           title={t('sidebar.feedback')}
           className={`rt-btn flex items-center bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700
             text-surface-700 dark:text-surface-200 text-[13px] font-medium transition-colors
@@ -173,15 +189,19 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
       {/* Bottom icons */}
       <div className={`px-2 py-3 border-t border-surface-200 dark:border-surface-800/40 flex items-center gap-1 ${collapsed ? 'flex-col' : ''}`}>
         <button
+          type="button"
           onClick={onOpenSettings}
           className="w-9 h-9 flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800/60 transition-colors"
+          aria-label={t('sidebar.settings')}
           title={t('sidebar.settings')}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         <button
+          type="button"
           onClick={toggleTheme}
           className="w-9 h-9 flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-700 dark:hover:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800/60 transition-colors"
+          aria-label={isDark ? t('sidebar.lightMode') : t('sidebar.darkMode')}
           title={isDark ? t('sidebar.lightMode') : t('sidebar.darkMode')}
         >
           {isDark ? (
