@@ -404,7 +404,7 @@ export function AnalysisPage({ embedded = false }: { embedded?: boolean } = {}) 
                         <div>
                           <p className="text-sm font-medium text-surface-800 dark:text-surface-100">{formatDateKey(entry.dateKey)}</p>
                           <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400">
-                            {entry.count} {t('analysis.analysisCount')}
+                            {entry.count} {entry.count === 1 ? t('analysis.analysisCountSingular') : t('analysis.analysisCount')}
                             {deviation && ` · ${t('analysis.trend')}: ${formatTrendLabel(deviation.trend, t)}`}
                           </p>
                         </div>

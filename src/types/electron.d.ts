@@ -134,7 +134,7 @@ export interface ElectronAPI {
   resizeOverlay: (w: number, h: number) => Promise<void>;
 
   // ─── Connection testing ────────────────────────────
-  testGroqConnection: () => Promise<APITestResult>;
+  testGroqConnection: (candidate?: { providerId?: string; apiKey?: string; baseUrl?: string; model?: string }) => Promise<APITestResult>;
   testSTTConnection: () => Promise<{ success: boolean; text?: string; error?: string }>;
 
   // ─── Auto Updater ──────────────────────────────────

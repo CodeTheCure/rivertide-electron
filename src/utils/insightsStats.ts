@@ -30,6 +30,7 @@ export interface InsightsData {
   totalSessions: number;
   totalMinutes: number;
   savedMinutes: number;
+  savedSeconds: number;
   weekWords: number;
   weekSessions: number;
   activeDays: number;
@@ -170,7 +171,8 @@ export function computeInsights(history: HistoryItem[], now: number = Date.now()
     .sort((a, b) => b.sessions - a.sessions);
 
   const totalMinutes = Math.round(totalMs / 60000);
-  const savedMinutes = Math.max(0, Math.round(totalWords / TYPING_WPM - totalMs / 60000));
+  const savedSeconds = Math.max(0, Math.round((totalWords / TYPING_WPM - totalMs / 60000) * 60));
+  const savedMinutes = Math.max(0, Math.round(savedSeconds / 60));
 
   const activeDays = counts.size;
   const busiestHour = hourly.reduce((best, count, hour) => (count > hourly[best] ? hour : best), 0);
@@ -180,6 +182,7 @@ export function computeInsights(history: HistoryItem[], now: number = Date.now()
     totalSessions,
     totalMinutes,
     savedMinutes,
+    savedSeconds,
     weekWords,
     weekSessions,
     activeDays,
@@ -210,6 +213,13 @@ export function formatMinutes(totalMinutes: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+}
+
+/** Format saved time accurately so short high-WPM sessions never show a contradictory "0m". */
+export function formatTimeSaved(savedSeconds: number): string {
+  if (savedSeconds <= 0) return '0m';
+  if (savedSeconds < 60) return '< 1m';
+  return formatMinutes(Math.round(savedSeconds / 60));
 }
 
 /** 14 → "2 PM", 0 → "12 AM" */

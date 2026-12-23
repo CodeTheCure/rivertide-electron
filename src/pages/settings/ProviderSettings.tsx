@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useConfigStore } from '../../stores/configStore';
 import { PasswordInput, Input, Button, SettingRow } from '../../components/ui';
 import { useTranslation } from '../../i18n';
+import { friendlyErrorMessage } from '../../utils/friendlyError';
 import {
   WHISPER_MODEL_DISPLAY, WHISPER_MODEL_SIZE_MB,
   LLM_PROVIDERS, LLM_PROVIDER_MAP, LLMProviderConfig,
@@ -24,12 +25,15 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
   const [keyStatus, setKeyStatus] = useState<Record<string, boolean>>({});
   const [keyDraft, setKeyDraft] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; title: string; detail: string; raw?: string } | null>(null);
   const mountedRef = useRef(true);
 
   const activeId = config.activeLlmProvider || 'groq';
   const def = LLM_PROVIDER_MAP[activeId];
   const current = config.llmProviders?.[activeId] ?? EMPTY_PROVIDER;
+  const draftKey = (keyDraft[activeId] ?? '').trim();
+  const hasPendingKey = draftKey.length > 0;
+  const hasSavedKey = Boolean(keyStatus[activeId]);
 
   const isConfigured = (id: string): boolean => {
     const d = LLM_PROVIDER_MAP[id];
@@ -47,8 +51,40 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
   const updateProvider = (patch: Partial<LLMProviderConfig>) => {
     setTestResult(null);
     set('llmProviders', { ...(config.llmProviders ?? {}), [activeId]: { ...current, ...patch } });
-    // Keep the legacy field in sync so older code paths and the migration agree.
-    if (activeId === 'groq') set('groqApiKey', patch.apiKey ?? current.apiKey ?? '');
+  };
+
+  const commitVerifiedKey = (providerId: string, apiKey: string) => {
+    const latestProviders = useConfigStore.getState().config.llmProviders ?? {};
+    const latest = latestProviders[providerId] ?? EMPTY_PROVIDER;
+    set('llmProviders', { ...latestProviders, [providerId]: { ...latest, apiKey } });
+    if (providerId === 'groq') set('groqApiKey', apiKey);
+    setKeyDraft((draft) => {
+      const next = { ...draft };
+      delete next[providerId];
+      return next;
+    });
+    refreshKeyStatus();
+  };
+
+  const handleDiscardDraft = () => {
+    setKeyDraft((draft) => {
+      const next = { ...draft };
+      delete next[activeId];
+      return next;
+    });
+    setTestResult(null);
+  };
+
+  const handleRemoveKey = async () => {
+    if (!window.electronAPI?.clearProviderKey) return;
+    await window.electronAPI.clearProviderKey(activeId);
+    setKeyDraft((draft) => {
+      const next = { ...draft };
+      delete next[activeId];
+      return next;
+    });
+    setTestResult(null);
+    refreshKeyStatus();
   };
 
   const checkBinary = () => {
@@ -114,11 +150,39 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
     if (!window.electronAPI) return;
     setTesting(true);
     setTestResult(null);
+    const providerId = activeId;
+    const candidateKey = (keyDraft[providerId] ?? '').trim();
     try {
-      const r = await window.electronAPI.testGroqConnection();
-      setTestResult({ ok: r.success, msg: r.success ? (r.message ?? 'OK') : (r.error ?? 'Failed') });
+      const r = await window.electronAPI.testGroqConnection({
+        providerId,
+        apiKey: candidateKey || undefined,
+        baseUrl: current.baseUrl,
+        model: current.model,
+      });
+      if (r.success) {
+        if (candidateKey) {
+          commitVerifiedKey(providerId, candidateKey);
+          setTestResult({
+            ok: true,
+            title: t('settings.providers.connectionOk'),
+            detail: t('settings.providers.apiKeySavedMsg'),
+          });
+        } else {
+          setTestResult({
+            ok: true,
+            title: t('settings.providers.connectionOk'),
+            detail: r.message ?? '',
+          });
+        }
+      } else {
+        const raw = r.error ?? 'Connection failed';
+        const friendly = friendlyErrorMessage(raw, t);
+        setTestResult({ ok: false, title: friendly.title, detail: friendly.detail, raw });
+      }
     } catch (e: any) {
-      setTestResult({ ok: false, msg: e.message ?? String(e) });
+      const raw = e?.message ?? String(e);
+      const friendly = friendlyErrorMessage(raw, t);
+      setTestResult({ ok: false, title: friendly.title, detail: friendly.detail, raw });
     }
     setTesting(false);
   };
@@ -258,14 +322,46 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
           <div className="space-y-3 pt-1">
             {def.requiresKey && (
               <SettingRow wide label={t('settings.providers.apiKey')} description={t('settings.providers.apiKeyDesc')}>
-                <PasswordInput
-                  value={keyDraft[activeId] ?? ''}
-                  onChange={(e) => {
-                    setKeyDraft((draft) => ({ ...draft, [activeId]: e.target.value }));
-                    updateProvider({ apiKey: e.target.value });
-                  }}
-                  placeholder={keyStatus[activeId] ? t('settings.providers.apiKeySaved') : def.apiKeyPlaceholder}
-                />
+                <div className="space-y-1.5 w-full">
+                  <PasswordInput
+                    value={keyDraft[activeId] ?? ''}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setKeyDraft((draft) => ({ ...draft, [activeId]: nextVal }));
+                      setTestResult(null);
+                    }}
+                    placeholder={hasSavedKey ? t('settings.providers.apiKeySaved') : def.apiKeyPlaceholder}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className={hasPendingKey ? 'text-amber-600 dark:text-amber-400' : hasSavedKey ? 'text-emerald-600 dark:text-emerald-400' : 'text-surface-400'}>
+                      {hasPendingKey
+                        ? t('settings.providers.apiKeyPending')
+                        : hasSavedKey
+                          ? t('settings.providers.apiKeyActive')
+                          : ''}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      {hasPendingKey && (
+                        <button
+                          type="button"
+                          onClick={handleDiscardDraft}
+                          className="text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200 underline"
+                        >
+                          {t('settings.providers.discardDraft')}
+                        </button>
+                      )}
+                      {hasSavedKey && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveKey()}
+                          className="text-red-500 hover:text-red-600 dark:text-red-400 underline"
+                        >
+                          {t('settings.providers.removeKey')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </SettingRow>
             )}
 
@@ -337,27 +433,43 @@ export function ProviderSettings({ onOpenGuide }: { onOpenGuide?: () => void }) 
               </button>
             )}
 
-            <div className="flex items-center gap-3 pt-1 flex-wrap">
-              <Button variant="secondary" size="sm" onClick={handleTest} loading={testing} disabled={testing}>
-                {!testing && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>}
-                {t('settings.providers.testConnection')}
-              </Button>
-              {testResult && (
-                testResult.ok ? (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-3 flex-wrap">
+                <Button variant="secondary" size="sm" onClick={handleTest} loading={testing} disabled={testing}>
+                  {!testing && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>}
+                  {hasPendingKey ? t('settings.providers.testAndSave') : t('settings.providers.testConnection')}
+                </Button>
+                {testResult && testResult.ok && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-emerald-500/10 border border-emerald-500/20">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-emerald-500"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">OK</span>
-                    <span className="text-surface-400">·</span>
-                    <span className="text-surface-500 tabular-nums">{testResult.msg}</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">{testResult.title}</span>
+                    {testResult.detail && (
+                      <>
+                        <span className="text-surface-400">·</span>
+                        <span className="text-surface-500 tabular-nums">{testResult.detail}</span>
+                      </>
+                    )}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-red-500/10 border border-red-500/20">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-red-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    <span className="text-red-600 dark:text-red-400 font-medium">Error</span>
-                    <span className="text-surface-400">·</span>
-                    <span className="text-surface-500">{testResult.msg}</span>
-                  </span>
-                )
+                )}
+              </div>
+              {testResult && !testResult.ok && (
+                <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs">
+                  <div className="flex items-start gap-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-0.5 shrink-0 text-red-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="font-medium text-red-700 dark:text-red-300">{testResult.title}</p>
+                      <p className="text-surface-600 dark:text-surface-300">{testResult.detail}</p>
+                      {testResult.raw && testResult.raw !== testResult.detail && (
+                        <details className="pt-0.5">
+                          <summary className="cursor-pointer text-[11px] text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200 select-none">
+                            {t('settings.providers.technicalDetails')}
+                          </summary>
+                          <pre className="mt-1 whitespace-pre-wrap break-all rounded bg-surface-900/5 p-2 font-mono text-[11px] text-surface-600 dark:bg-black/30 dark:text-surface-300">{testResult.raw}</pre>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>
