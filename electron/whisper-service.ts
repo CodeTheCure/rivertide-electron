@@ -414,7 +414,7 @@ export class WhisperService {
    * Transcribe audio using whisper.cpp CLI.
    * Falls back to error if binary isn't available.
    */
-  async transcribe(audioBuffer: Buffer): Promise<string> {
+  async transcribe(audioBuffer: Buffer, prompt = ''): Promise<string> {
     if (!this.isModelDownloaded()) {
       throw new Error('Whisper model not downloaded. Go to Settings → Speech Recognition to download it.');
     }
@@ -427,9 +427,9 @@ export class WhisperService {
     try {
       // Try downloaded binary first, then system (brew) whisper-cli
       if (fs.existsSync(whisperBinaryPath())) {
-        return await this.transcribeWithCLI(wavPath);
+        return await this.transcribeWithCLI(wavPath, prompt);
       }
-      return await this.transcribeWithSystemWhisper(wavPath);
+      return await this.transcribeWithSystemWhisper(wavPath, prompt);
     } finally {
       try { fs.unlinkSync(wavPath); } catch {}
     }
@@ -440,12 +440,14 @@ export class WhisperService {
    * `--no-prints` means "do not print anything other than the results",
    * so the transcription still appears on stdout — just without loading noise.
    */
-  private transcribeWithArgs(wavPath: string, binPath: string): Promise<string> {
+  private transcribeWithArgs(wavPath: string, binPath: string, prompt: string): Promise<string> {
     const model = modelPath();
+    const args = ['-f', wavPath, '-m', model, '--no-prints', '-nt', '--language', 'auto'];
+    if (prompt) args.push('--prompt', prompt);
 
     return new Promise((resolve, reject) => {
       execFile(binPath,
-        ['-f', wavPath, '-m', model, '--no-prints', '-nt', '--language', 'auto'],
+        args,
         { timeout: 120_000 },
         (err, stdout, stderr) => {
           if (err) {
@@ -458,18 +460,18 @@ export class WhisperService {
     });
   }
 
-  private transcribeWithCLI(wavPath: string): Promise<string> {
-    return this.transcribeWithArgs(wavPath, whisperBinaryPath());
+  private transcribeWithCLI(wavPath: string, prompt: string): Promise<string> {
+    return this.transcribeWithArgs(wavPath, whisperBinaryPath(), prompt);
   }
 
-  private transcribeWithSystemWhisper(wavPath: string): Promise<string> {
+  private transcribeWithSystemWhisper(wavPath: string, prompt: string): Promise<string> {
     const binPath = resolveSystemBinary();
     if (!binPath) {
       return Promise.reject(new Error(
         'The local Whisper engine is not installed yet. Open Settings → Transcription and click Download to install it automatically.',
       ));
     }
-    return this.transcribeWithArgs(wavPath, binPath);
+    return this.transcribeWithArgs(wavPath, binPath, prompt);
   }
 
   // ─── Connection test ────────────────────────────────────────────────────

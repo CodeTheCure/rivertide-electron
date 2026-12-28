@@ -14,3 +14,5 @@ Thumbs.db
 
 # Compiled native binaries (source tracked in native/*.swift)
 native/fn-monitor
+
+recordings/
