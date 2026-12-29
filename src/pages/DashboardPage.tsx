@@ -3,7 +3,7 @@ import { useConfigStore } from '../stores/configStore';
 import { useTranslation } from '../i18n';
 import { friendlyErrorMessage } from '../utils/friendlyError';
 import type { HistoryItem } from '../types/config';
-import { computeInsights, formatMinutes, formatNumber, type DayCell } from '../utils/insightsStats';
+import { computeInsights, formatNumber, formatTimeSaved, type DayCell } from '../utils/insightsStats';
 import { InsightCard } from '../components/dashboard/InsightCard';
 import logoSrc from '../assets/logo.png';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
@@ -133,7 +133,8 @@ export function DashboardPage({ onNavigate }: { onNavigate?: (page: string) => v
     const totalMin = totalDictationMin % 60;
 
     const typingMinutes = totalWords / 40;
-    const savedMinutes = Math.max(0, Math.round(typingMinutes - totalDictationMin));
+    const totalDictationMinExact = totalDictationMs / 60000;
+    const savedMinutes = Math.max(0, Math.round(typingMinutes - totalDictationMinExact));
 
     const weekDictationMin = weekDictationMs / 60000;
     const avgWPM = weekDictationMin > 0.1 ? Math.round(weekWords / weekDictationMin) : 0;
@@ -306,7 +307,7 @@ function StatsBand({ history }: { history: HistoryItem[] }) {
       value: formatNumber(data.totalWords),
       label: t('dashboard.totalWords'),
       rows: [
-        { label: t('dashboard.timeSaved'), value: formatMinutes(data.savedMinutes) },
+        { label: t('dashboard.timeSaved'), value: formatTimeSaved(data.savedSeconds) },
         { label: t('insights.totalSessions'), value: formatNumber(data.totalSessions) },
         { label: t('insights.thisWeek'), value: `${formatNumber(data.weekWords)} ${t('insights.words')}` },
       ],

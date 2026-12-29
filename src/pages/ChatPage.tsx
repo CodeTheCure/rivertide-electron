@@ -69,6 +69,7 @@ export function ChatPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const speakResponseRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const sessions = useChatStore((s) => s.sessions);
@@ -116,12 +117,18 @@ export function ChatPage() {
     const messages = activeChat?.messages ?? [];
     setHistory(messages);
     historyRef.current = messages;
-    setChatMode(messages.some((message) => message.role === 'assistant'));
+    setChatMode(messages.length > 0);
   }, [activeId, activeChat?.messages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [history, submitting, chatMode]);
+
+  useEffect(() => {
+    if (chatMode && !submitting) {
+      composerRef.current?.focus({ preventScroll: true });
+    }
+  }, [chatMode, submitting]);
 
   const speak = useCallback((text: string, messageId?: string) => {
     if (!text.trim()) return;
@@ -180,6 +187,7 @@ export function ChatPage() {
     const requestStartedAt = Date.now();
     const finishReply = (answer: string) => {
       setSubmitting(false);
+      setChatMode(true);
       setVoiceStatus('');
       if (speakResponseRef.current) {
         speakResponseRef.current = false;
@@ -413,7 +421,7 @@ export function ChatPage() {
           </div>
           <form onSubmit={submitStandardMessage} className="shrink-0 border-t border-surface-200 px-6 py-4 dark:border-surface-800">
             <div className="mx-auto flex max-w-3xl items-end gap-3 rounded-2xl border border-surface-200 bg-white p-2 shadow-sm dark:border-surface-700 dark:bg-surface-850">
-              <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendDraft(); } }} rows={1} disabled={submitting} placeholder={t('chat.orb.placeholder')} className="max-h-32 min-h-10 flex-1 resize-y bg-transparent px-3 py-2 text-sm text-surface-800 outline-none placeholder:text-surface-400 dark:text-surface-100" />
+              <textarea ref={composerRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void sendDraft(); } }} rows={1} disabled={submitting} placeholder={t('chat.orb.placeholder')} aria-label={t('chat.orb.placeholder')} className="max-h-32 min-h-10 flex-1 resize-y bg-transparent px-3 py-2 text-sm text-surface-800 outline-none placeholder:text-surface-400 dark:text-surface-100" />
               {microphoneButton}
               <button type="submit" disabled={!draft.trim() || submitting} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-40" aria-label={t('chat.orb.send')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
             </div>

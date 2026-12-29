@@ -17,7 +17,6 @@ import { SettingsModal } from './pages/settings/SettingsLayout';
 import { OverlayPage } from './pages/OverlayPage';
 import { UpdateNotification } from './components/UpdateNotification';
 import { MeditationPage } from './pages/MeditationPage';
-import { MeditationMiniPlayer } from './components/ui/MeditationMiniPlayer';
 import { meditationAudio } from './services/meditationAudio';
 import { CalendarPage } from './pages/CalendarPage';
 import { AnalysisPage } from './pages/AnalysisPage';
@@ -131,7 +130,6 @@ export default function App() {
   return (
     <div className="relative h-screen flex flex-col bg-paper dark:bg-surface-950">
       <TitleBar />
-      {page !== 'meditation' && <MeditationMiniPlayer />}
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           current={page}

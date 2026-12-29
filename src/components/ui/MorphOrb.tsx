@@ -939,18 +939,28 @@ export function MorphOrb(props: MorphOrbProps) {
     timers.current.typing = window.setTimeout(() => a.removeAttribute('data-typing'), 300);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && (e.shiftKey || e.nativeEvent.isComposing)) e.preventDefault();
-  };
-
-  const onFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitValue = () => {
     const rt = rtRef.current;
     if (!rt || rt.busy() || phaseRef.current !== 'idle') return;
     const text = value.trim();
     if (!text) { shake(); return; }
     lastTextRef.current = text;
     rt.start(text, makeCfg());
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    if (e.shiftKey || e.nativeEvent.isComposing) {
+      e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    submitValue();
+  };
+
+  const onFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitValue();
   };
 
   const onReset = () => {

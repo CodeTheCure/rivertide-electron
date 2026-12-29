@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useConfigStore } from '../stores/configStore';
 import { useTranslation } from '../i18n';
-import { computeInsights, formatMinutes, formatNumber } from '../utils/insightsStats';
+import { computeInsights, formatMinutes, formatNumber, formatTimeSaved } from '../utils/insightsStats';
 import { PeakHoursChart, StreakHeatmap } from '../components/insights/StatCharts';
 import { AnalysisPage } from './AnalysisPage';
 
@@ -127,7 +127,7 @@ export function InsightsPage() {
                 value={formatNumber(data.totalWords)}
                 label={t('insights.totalWords')}
                 rows={[
-                  { label: t('insights.timeSaved'), value: formatMinutes(data.savedMinutes) },
+                  { label: t('insights.timeSaved'), value: formatTimeSaved(data.savedSeconds) },
                   { label: t('insights.totalSessions'), value: formatNumber(data.totalSessions) },
                   { label: t('insights.thisWeek'), value: `${formatNumber(data.weekWords)} ${t('insights.words')}` },
                 ]}
@@ -162,7 +162,7 @@ export function InsightsPage() {
               />
 
               <BigStat
-                value={formatMinutes(data.savedMinutes)}
+                value={formatTimeSaved(data.savedSeconds)}
                 label={t('dashboard.timeSaved')}
                 rows={[
                   { label: t('insights.thisWeek'), value: `${formatNumber(data.weekWords)} ${t('insights.words')}` },

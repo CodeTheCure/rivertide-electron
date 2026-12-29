@@ -12,7 +12,7 @@ import { schedulePostPipelineExtraction, recordTypedText } from './auto-dict';
 import { schedulePostPipelineKG } from './knowledge-graph-extractor';
 import { restoreSystemAudio } from './audio-control';
 import { REDACTED_SECRET, providerKeyStatus } from './config-store';
-import { GROQ_MODEL, DEFAULT_CONFIG, AppConfig } from '../src/types/config';
+import { GROQ_MODEL, DEFAULT_CONFIG, AppConfig, LLM_PROVIDER_MAP } from '../src/types/config';
 
 // ─── Module state ───────────────────────────────────────────────────────────
 
@@ -499,16 +499,63 @@ export function setupIPC() {
     }
   });
 
-  // ─── Groq API test ──────────────────────────────────────────────────────
-  handle('groq:testConnection', async () => {
+  // ─── LLM Provider connection test ───────────────────────────────────────
+  handle('groq:testConnection', async (_e, candidate?: {
+    providerId?: string;
+    apiKey?: string;
+    baseUrl?: string;
+    model?: string;
+  }) => {
     try {
-      const cfg = state.configStore!.getAll();
-      if (!cfg.groqApiKey && process.env.GROQ_API_KEY) cfg.groqApiKey = process.env.GROQ_API_KEY;
-      if (!cfg.groqApiKey) throw new Error('Groq API key not configured');
-      const msg = await state.llmService!.testConnection(cfg);
+      const saved = state.configStore!.getAll();
+      const testConfig: AppConfig = {
+        ...saved,
+        llmProviders: { ...(saved.llmProviders ?? {}) },
+      };
+
+      const rawId = candidate && typeof candidate === 'object' && typeof candidate.providerId === 'string'
+        ? candidate.providerId.trim()
+        : '';
+      if (rawId) {
+        if (!/^[a-z0-9_-]{1,40}$/i.test(rawId)) throw new Error('Invalid provider id');
+        testConfig.activeLlmProvider = rawId;
+      }
+
+      const activeId = testConfig.activeLlmProvider || 'groq';
+      const def = LLM_PROVIDER_MAP[activeId] ?? LLM_PROVIDER_MAP.groq;
+      const existing = testConfig.llmProviders[def.id] ?? { apiKey: '', baseUrl: '', model: '' };
+      const override = { ...existing };
+
+      if (candidate && typeof candidate === 'object') {
+        if (typeof candidate.apiKey === 'string' && candidate.apiKey.trim()) {
+          const nextKey = candidate.apiKey.trim().slice(0, 500);
+          override.apiKey = nextKey;
+          if (def.id === 'groq') testConfig.groqApiKey = nextKey;
+        }
+        if (typeof candidate.baseUrl === 'string') {
+          override.baseUrl = candidate.baseUrl.trim().slice(0, 500);
+        }
+        if (typeof candidate.model === 'string') {
+          override.model = candidate.model.trim().slice(0, 200);
+        }
+      }
+
+      if (def.id === 'groq' && !override.apiKey && !testConfig.groqApiKey && process.env.GROQ_API_KEY) {
+        testConfig.groqApiKey = process.env.GROQ_API_KEY;
+      }
+      testConfig.llmProviders[def.id] = override;
+
+      const effectiveKey = override.apiKey || (def.id === 'groq' ? testConfig.groqApiKey : '');
+      if (def.requiresKey && !effectiveKey) {
+        throw new Error(`No API key configured for ${def.name}.`);
+      }
+
+      const msg = await state.llmService!.testConnection(testConfig);
       return { success: true, message: msg };
     } catch (e) {
-      return { success: false, error: errMsg(e) };
+      const detail = errMsg(e);
+      console.warn('[LLM] Connection test failed:', detail);
+      return { success: false, error: detail };
     }
   });
 

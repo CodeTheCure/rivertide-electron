@@ -17,7 +17,9 @@
     "feedbackTitle": "发送反馈",
     "feedbackBody": "功能请求和问题请提交到 GitHub Issues。",
     "feedbackLink": "打开 GitHub Issues",
-    "insights": "洞察"
+    "insights": "洞察",
+    "expand": "展开侧边栏",
+    "collapse": "收起侧边栏"
   },
   "insights": {
     "title": "洞察",
@@ -244,7 +246,8 @@
     "vocabulary": "词汇量",
     "deviationFromBaseline": "与基线偏差",
     "detailTitle": "分析详情",
-    "noData": "无数据"
+    "noData": "无数据",
+    "analysisCountSingular": "分析"
   },
   "command": {
     "title": "命令模式",
@@ -317,7 +320,15 @@
       "getApiKey": "获取 API Key",
       "modelDesc": "选择推荐模型，或手动输入供应商支持的任意模型 id。",
       "model": "模型",
-      "llmDesc": "使用你自己的 AI 提供商。Rivertide 会将请求直接从本机发送给你所选提供商——密钥仅存储在本地，不会上传。"
+      "llmDesc": "使用你自己的 AI 提供商。Rivertide 会将请求直接从本机发送给你所选提供商——密钥仅存储在本地，不会上传。",
+      "apiKeyPending": "密钥尚未保存 — 请先测试连接以验证并保存。",
+      "apiKeyActive": "已保存的密钥当前生效中。",
+      "apiKeySavedMsg": "密钥已验证并保存。",
+      "testAndSave": "测试并保存密钥",
+      "discardDraft": "取消修改",
+      "removeKey": "移除密钥",
+      "technicalDetails": "查看技术详情",
+      "connectionOk": "连接成功"
     },
     "general": {
       "description": "外观、启动行为和输入输出偏好设置。",

@@ -17,7 +17,9 @@
     "feedbackTitle": "Send feedback",
     "feedbackBody": "Feature requests and bugs should go in the GitHub issues.",
     "feedbackLink": "Open GitHub issues",
-    "insights": "Insights"
+    "insights": "Insights",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
   },
   "insights": {
     "title": "Insights",
@@ -244,7 +246,8 @@
     "vocabulary": "Vocabulary",
     "deviationFromBaseline": "Deviation from baseline",
     "detailTitle": "Analysis Detail",
-    "noData": "No data"
+    "noData": "No data",
+    "analysisCountSingular": "analysis"
   },
   "command": {
     "title": "Command Mode",
@@ -317,7 +320,15 @@
       "getApiKey": "Get an API key",
       "modelDesc": "Pick a suggestion or type any model id your provider supports.",
       "model": "Model",
-      "llmDesc": "Bring your own AI provider. Rivertide sends your requests straight from this device to the provider you pick — keys are stored locally and never leave your machine."
+      "llmDesc": "Bring your own AI provider. Rivertide sends your requests straight from this device to the provider you pick — keys are stored locally and never leave your machine.",
+      "apiKeyPending": "Unsaved key — test connection to verify and save.",
+      "apiKeyActive": "Saved key is active.",
+      "apiKeySavedMsg": "Key verified and saved.",
+      "testAndSave": "Test & Save Key",
+      "discardDraft": "Discard",
+      "removeKey": "Remove key",
+      "technicalDetails": "Show technical details",
+      "connectionOk": "Connected"
     },
     "general": {
       "description": "Appearance, startup behavior, and input/output preferences.",

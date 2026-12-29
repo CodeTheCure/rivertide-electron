@@ -1,133 +1,133 @@
 {
-  "name": "rivertide",
-  "version": "1.4.7",
-  "description": "Rivertide - Intelligent voice dictation. Speak naturally, get polished text.",
-  "author": {
-    "name": "WEIFENG2333",
-    "email": "liangweifeng@bytedance.com"
-  },
-  "license": "MIT",
-  "engines": {
-    "node": ">=20.0.0"
-  },
-  "main": "dist-electron/electron/main.js",
-  "scripts": {
-    "dev": "vite",
-    "build:frontend": "vite build",
-    "build:electron": "tsc -p tsconfig.electron.json",
-    "build:native": "swiftc -O -o native/fn-monitor native/fn-monitor.swift -framework Cocoa 2>/dev/null || true",
-    "build": "npm run build:native && npm run build:frontend && npm run build:electron",
-    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && npm run build:electron && electron .\"",
-    "electron:build": "npm run build && electron-builder",
-    "electron:build:linux": "npm run build && electron-builder --linux",
-    "electron:build:mac": "npm run build && electron-builder --mac",
-    "electron:build:win": "npm run build && electron-builder --win",
-    "test": "tsx scripts/test-config-helpers.ts && tsx scripts/test-migration.ts && tsx scripts/test-llm-providers.ts && tsx scripts/test-llm-helpers.ts && tsx scripts/test-auto-dict.ts && tsx scripts/test-word-count.ts && tsx scripts/test-audio-dynamics.ts && tsx scripts/test-clear-personal-data.ts && tsx scripts/test-i18n.ts && tsx scripts/test-pipeline-e2e.ts",
-    "test:api": "tsx scripts/test-api.ts",
-    "test:stt": "tsx scripts/test-stt.ts",
-    "test:pipeline": "tsx scripts/test-pipeline.ts",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
-    "check": "npm run typecheck && npm test"
-  },
-  "build": {
-    "appId": "com.rivertide.app",
-    "productName": "Rivertide",
-    "directories": {
-      "output": "release"
-    },
-    "icon": "build/icon.png",
-    "files": [
-      "dist/**/*",
-      "dist-electron/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": "native/fn-monitor",
-        "to": "native/fn-monitor",
-        "filter": [
-          "fn-monitor"
-        ]
-      }
-    ],
-    "mac": {
-      "category": "public.app-category.productivity",
-      "icon": "build/icon.png",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "identity": null,
-      "hardenedRuntime": false,
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
-    },
-    "win": {
-      "icon": "build/icon.png",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "linux": {
-      "icon": "build/icon.png",
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "category": "Utility"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "CodeTheCure",
-      "repo": "rivertide-electron"
-    }
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.3",
-    "framer-motion": "^14.3.0",
-    "react": "^18.3.0",
-    "react-dom": "^18.3.0",
-    "ws": "^8.19.0",
-    "zustand": "^4.5.0"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
-    "@types/ws": "^8.18.1",
-    "@vitejs/plugin-react": "^4.3.0",
-    "autoprefixer": "^10.4.20",
-    "concurrently": "^8.2.2",
-    "electron": "^32.0.0",
-    "electron-builder": "^25.0.0",
-    "postcss": "^8.4.40",
-    "tailwindcss": "^3.4.10",
-    "tsx": "^4.19.0",
-    "typescript": "^5.5.0",
-    "vite": "^5.4.0",
-    "wait-on": "^7.2.0"
-  }
+    "name":  "rivertide",
+    "version":  "1.4.7",
+    "description":  "Rivertide - Intelligent voice dictation. Speak naturally, get polished text.",
+    "author":  {
+                   "name":  "WEIFENG2333",
+                   "email":  "liangweifeng@bytedance.com"
+               },
+    "license":  "MIT",
+    "engines":  {
+                    "node":  "\u003e=20.0.0"
+                },
+    "main":  "dist-electron/electron/main.js",
+    "scripts":  {
+                    "dev":  "vite",
+                    "build:frontend":  "vite build",
+                    "build:electron":  "tsc -p tsconfig.electron.json",
+                    "build:native":  "swiftc -O -o native/fn-monitor native/fn-monitor.swift -framework Cocoa 2\u003e/dev/null || true",
+                    "build":  "npm run build:native \u0026\u0026 npm run build:frontend \u0026\u0026 npm run build:electron",
+                    "electron:dev":  "concurrently \"vite\" \"wait-on http://localhost:5173 \u0026\u0026 npm run build:electron \u0026\u0026 electron .\"",
+                    "electron:build":  "npm run build \u0026\u0026 electron-builder",
+                    "electron:build:linux":  "npm run build \u0026\u0026 electron-builder --linux",
+                    "electron:build:mac":  "npm run build \u0026\u0026 electron-builder --mac",
+                    "electron:build:win":  "npm run build \u0026\u0026 electron-builder --win",
+                    "test":  "tsx scripts/test-config-helpers.ts \u0026\u0026 tsx scripts/test-migration.ts \u0026\u0026 tsx scripts/test-llm-providers.ts \u0026\u0026 tsx scripts/test-llm-helpers.ts \u0026\u0026 tsx scripts/test-auto-dict.ts \u0026\u0026 tsx scripts/test-word-count.ts \u0026\u0026 tsx scripts/test-audio-dynamics.ts \u0026\u0026 tsx scripts/test-clear-personal-data.ts \u0026\u0026 tsx scripts/test-i18n.ts \u0026\u0026 tsx scripts/test-pipeline-e2e.ts \u0026\u0026 npx tsx scripts/test-rxx-fixes.ts",
+                    "test:api":  "tsx scripts/test-api.ts",
+                    "test:stt":  "tsx scripts/test-stt.ts",
+                    "test:pipeline":  "tsx scripts/test-pipeline.ts",
+                    "typecheck":  "tsc --noEmit \u0026\u0026 tsc -p tsconfig.electron.json --noEmit",
+                    "check":  "npm run typecheck \u0026\u0026 npm test"
+                },
+    "build":  {
+                  "appId":  "com.rivertide.app",
+                  "productName":  "Rivertide",
+                  "directories":  {
+                                      "output":  "release"
+                                  },
+                  "icon":  "build/icon.png",
+                  "files":  [
+                                "dist/**/*",
+                                "dist-electron/**/*"
+                            ],
+                  "extraResources":  [
+                                         {
+                                             "from":  "native/fn-monitor",
+                                             "to":  "native/fn-monitor",
+                                             "filter":  [
+                                                            "fn-monitor"
+                                                        ]
+                                         }
+                                     ],
+                  "mac":  {
+                              "category":  "public.app-category.productivity",
+                              "icon":  "build/icon.png",
+                              "target":  [
+                                             {
+                                                 "target":  "dmg",
+                                                 "arch":  [
+                                                              "x64",
+                                                              "arm64"
+                                                          ]
+                                             }
+                                         ],
+                              "identity":  null,
+                              "hardenedRuntime":  false,
+                              "entitlements":  "build/entitlements.mac.plist",
+                              "entitlementsInherit":  "build/entitlements.mac.plist"
+                          },
+                  "win":  {
+                              "icon":  "build/icon.png",
+                              "target":  [
+                                             {
+                                                 "target":  "nsis",
+                                                 "arch":  [
+                                                              "x64"
+                                                          ]
+                                             }
+                                         ]
+                          },
+                  "linux":  {
+                                "icon":  "build/icon.png",
+                                "target":  [
+                                               {
+                                                   "target":  "AppImage",
+                                                   "arch":  [
+                                                                "x64"
+                                                            ]
+                                               },
+                                               {
+                                                   "target":  "deb",
+                                                   "arch":  [
+                                                                "x64"
+                                                            ]
+                                               }
+                                           ],
+                                "category":  "Utility"
+                            },
+                  "nsis":  {
+                               "oneClick":  false,
+                               "perMachine":  false,
+                               "allowToChangeInstallationDirectory":  true
+                           },
+                  "publish":  {
+                                  "provider":  "github",
+                                  "owner":  "CodeTheCure",
+                                  "repo":  "rivertide-electron"
+                              }
+              },
+    "dependencies":  {
+                         "electron-updater":  "^6.8.3",
+                         "framer-motion":  "^14.3.0",
+                         "react":  "^18.3.0",
+                         "react-dom":  "^18.3.0",
+                         "ws":  "^8.19.0",
+                         "zustand":  "^4.5.0"
+                     },
+    "devDependencies":  {
+                            "@types/react":  "^18.3.0",
+                            "@types/react-dom":  "^18.3.0",
+                            "@types/ws":  "^8.18.1",
+                            "@vitejs/plugin-react":  "^4.3.0",
+                            "autoprefixer":  "^10.4.20",
+                            "concurrently":  "^8.2.2",
+                            "electron":  "^32.0.0",
+                            "electron-builder":  "^25.0.0",
+                            "postcss":  "^8.4.40",
+                            "tailwindcss":  "^3.4.10",
+                            "tsx":  "^4.19.0",
+                            "typescript":  "^5.5.0",
+                            "vite":  "^5.4.0",
+                            "wait-on":  "^7.2.0"
+                        }
 }

@@ -76,7 +76,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   resizeOverlay: (w: number, h: number) => ipcRenderer.invoke('window:resizeOverlay', w, h),
 
   // Groq API test
-  testGroqConnection: () => ipcRenderer.invoke('groq:testConnection'),
+  testGroqConnection: (candidate?: { providerId?: string; apiKey?: string; baseUrl?: string; model?: string }) => ipcRenderer.invoke('groq:testConnection', candidate),
 
   // STT test
   testSTTConnection: () => ipcRenderer.invoke('stt:testConnection'),
