@@ -25,9 +25,21 @@ export function MeditationMiniPlayer({
   if (collapsed) {
     return (
       <div
+        role="region"
         className="mx-auto mb-1 flex flex-col items-center gap-1 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-1.5"
         aria-label="Active meditation session"
       >
+        {onOpen && (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label={`Open meditation page (${elapsed})`}
+            title={`Open meditation (${elapsed})`}
+            className="grid h-7 w-7 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void meditationAudio.toggle()}
@@ -56,6 +68,7 @@ export function MeditationMiniPlayer({
 
   return (
     <div
+      role="region"
       className="flex items-center gap-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2"
       aria-label="Active meditation session"
     >

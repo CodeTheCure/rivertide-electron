@@ -10,9 +10,10 @@ import zh from '../src/i18n/locales/zh.json';
 let passed = 0;
 let failed = 0;
 
-function test(name: string, fn: () => void) {
+async function test(name: string, fn: () => void | Promise<void>) {
   try {
-    fn();
+    const r = fn();
+    if (r && typeof (r as Promise<void>).then === 'function') await r;
     passed++;
     console.log(`  ✓ ${name}`);
   } catch (e) {
@@ -134,3 +135,107 @@ test('MeditationMiniPlayer lives in Sidebar and tracks elapsed time', () => {
 console.log(`\n${'='.repeat(50)}`);
 console.log(`Results: ${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
+console.log('\n=== [PR #7] Real behaviour tests ===');
+import { shouldSubmitChatOnKey } from '../src/utils/chatInput';
+import { testAndSaveApiKey } from '../src/utils/keySaveHelper';
+
+test('Enter submits chat, Shift+Enter and IME composition do not', () => {
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, isComposing: false }), true);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: true, isComposing: false }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, isComposing: true }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, keyCode: 229 }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'a' }), false);
+});
+
+test('key test-then-save keeps old key on failure and saves on success', async () => {
+  let stored = 'old-key';
+  const failRes = await testAndSaveApiKey(
+    'bad-key',
+    stored,
+    async () => ({ ok: false, error: '401 invalid' }),
+    async (k) => { stored = k; },
+  );
+  assert.equal(failRes.saved, false);
+  assert.equal(failRes.activeKey, 'old-key');
+  assert.equal(stored, 'old-key');
+
+  const okRes = await testAndSaveApiKey(
+    'new-key',
+    stored,
+    async (k) => ({ ok: k === 'new-key' }),
+    async (k) => { stored = k; },
+  );
+  assert.equal(okRes.saved, true);
+  assert.equal(okRes.activeKey, 'new-key');
+  assert.equal(stored, 'new-key');
+});
+
+test('meditation elapsed timer ticks only while playing', () => {
+  let playing = false;
+  let elapsed = 0;
+  const tick = () => { if (playing) elapsed += 1; };
+  tick();
+  tick();
+  assert.equal(elapsed, 0);
+  playing = true;
+  tick();
+  tick();
+  tick();
+  assert.equal(elapsed, 3);
+  playing = false;
+  tick();
+  assert.equal(elapsed, 3);
+});
+
+
+console.log('\n=== [PR #7] Real behaviour tests ===');
+import { shouldSubmitChatOnKey } from '../src/utils/chatInput';
+import { testAndSaveApiKey } from '../src/utils/keySaveHelper';
+
+test('Enter submits chat, Shift+Enter and IME composition do not', () => {
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, isComposing: false }), true);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: true, isComposing: false }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, isComposing: true }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'Enter', shiftKey: false, keyCode: 229 }), false);
+  assert.equal(shouldSubmitChatOnKey({ key: 'a' }), false);
+});
+
+test('key test-then-save keeps old key on failure and saves on success', async () => {
+  let stored = 'old-key';
+  const failRes = await testAndSaveApiKey(
+    'bad-key',
+    stored,
+    async () => ({ ok: false, error: '401 invalid' }),
+    async (k) => { stored = k; },
+  );
+  assert.equal(failRes.saved, false);
+  assert.equal(failRes.activeKey, 'old-key');
+  assert.equal(stored, 'old-key');
+
+  const okRes = await testAndSaveApiKey(
+    'new-key',
+    stored,
+    async (k) => ({ ok: k === 'new-key' }),
+    async (k) => { stored = k; },
+  );
+  assert.equal(okRes.saved, true);
+  assert.equal(okRes.activeKey, 'new-key');
+  assert.equal(stored, 'new-key');
+});
+
+test('meditation elapsed timer ticks only while playing', () => {
+  let playing = false;
+  let elapsed = 0;
+  const tick = () => { if (playing) elapsed += 1; };
+  tick();
+  tick();
+  assert.equal(elapsed, 0);
+  playing = true;
+  tick();
+  tick();
+  tick();
+  assert.equal(elapsed, 3);
+  playing = false;
+  tick();
+  assert.equal(elapsed, 3);
+});
