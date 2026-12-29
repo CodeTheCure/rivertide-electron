@@ -126,12 +126,12 @@ export function Sidebar({ current, onNavigate, onOpenSettings }: SidebarProps) {
             </>
           )}
           {collapsed && logoHovered && (
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-5 h-8 flex items-center justify-center">
+            <span className="absolute right-0 top-1/2 -translate-y-1/2 w-5 h-8 flex items-center justify-center">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-surface-400">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <path d="M9 18l6-6-6-6" />
               </svg>
-            </div>
+            </span>
           )}
         </button>
       </div>
